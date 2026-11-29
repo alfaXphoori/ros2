@@ -913,7 +913,7 @@ ZENOH_CONFIG_OVERRIDE=<span class="str">'connect/endpoints=["tcp/hostB:7447","tc
    facts:[['V','SPDP <code>DATA(p)</code> 610 B ต่อครั้ง รวม 36.5% · SEDP 30.3% · HB/ACKNACK 12.6% · chatter <strong>3.3%</strong>'],['V','privacy: SPDP ประกาศ <code>fastdds.physical_data.user</code> (ชื่อผู้ใช้) และ <code>.process</code> (PID) ผ่าน multicast'],['V','reader ของ <code>ros_discovery_info</code> ใช้ UDP 7000 แยกจาก 7411 · ลำดับและทิศทางของจุดเป็นภาพประกอบ ส่วนจำนวนเป็นค่าจริง']],
    code: barsHTML('exp1_fastdds_default.pcap · byte ต่อประเภท (14 s)', [
      ['SPDP DATA(p)', 0, 20000, '#2c5f9e', 'spdp', '0'], ['SEDP DATA(w/r)', 0, 20000, '#27a689', 'sedp', '0'], ['HEARTBEAT/ACKNACK', 0, 20000, '#8250df', 'hb', '0'],
-     ['ros_discovery_info', 0, 20000, '#57606a', 'rdi', '0'], ['อื่นๆ (dispose/unregister)', 0, 20000, '#afb8c1', 'oth', '0'], ['chatter DATA', 0, 20000, '#f86b1d', 'dat', '0']]) +
+     ['ros_discovery_info', 0, 20000, '#57606a', 'rdi', '0'], ['dispose/unregister', 0, 20000, '#afb8c1', 'oth', '0'], ['chatter DATA', 0, 20000, '#f86b1d', 'dat', '0']]) +
      codeBlock(`<span class="fn">tshark</span> -r exp1_fastdds_default.pcap -Y rtps \\
   -T fields -e rtps.sm.id | sort | uniq -c`),
    focus:['A.t.mw','A.t.rmw','A.n1','A.sock','A.ip','A.nic','sw','B.nic','B.ip','B.sock','B.l.mw','B.l.rmw','B.n1'],

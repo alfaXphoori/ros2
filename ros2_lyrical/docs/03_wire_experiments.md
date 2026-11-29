@@ -1279,7 +1279,7 @@ python3 ros2_lyrical/tools/rtps_peek.py sms ros2_lyrical/captures/exp4_samehost_
 ```bash
 cd ros2_lyrical/captures/scripts
 ./run_latency.sh --help
-# ชุดเต็มที่ใช้ในหัวข้อนี้ (~27 นาที) รันใต้ lock เดียวกับการทดลองอื่นเพื่อไม่ให้แย่ง CPU
+# ชุดเต็มที่ใช้ในหัวข้อนี้ (~26 นาที; วัดได้ 1 584 s) รันใต้ lock เดียวกับการทดลองอื่นเพื่อไม่ให้แย่ง CPU
 flock /path/to/exp.lock ./run_latency.sh --runs 30 --small-count 400 --small-rate 100 \
       --image-count 50 --image-rate 10 --warmup 10 --transport-check
 # วิเคราะห์ซ้ำจากข้อมูลดิบใน out/latency/ (Python standard library เท่านั้น)

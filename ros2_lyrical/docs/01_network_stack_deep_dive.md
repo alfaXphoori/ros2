@@ -76,7 +76,7 @@
 │ Middleware: Fast DDS 3.6 │ Cyclone DDS 11 (+iceoryx) │ Zenoh (zenoh-c) │ Connext 7.7   │
 │   Transports: UDPv4/v6, TCP, SHM, Data-sharing, (Zenoh: tcp/udp/quic/tls/shm)           │
 └───────────────┬──────────────────────────────────────────────┬─────────────────────────┘
-                │ syscalls: sendmsg/sendmmsg, recvmsg,          │ mmap(/dev/shm), futex,
+                │ syscalls: sendmsg, recvmsg,                   │ mmap(/dev/shm), futex,
                 │ epoll_wait, setsockopt                        │ eventfd/semaphore
 ┌───────────────▼──────────────── KERNEL SPACE ────────────────▼─────────────────────────┐
 │ Socket layer (sk_buff, SO_SNDBUF/SO_RCVBUF)                     tmpfs/shm pages         │
