@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QoS subscriber for docs/03 section 18 (experiment 16, QoS on the wire).
+"""QoS subscriber for docs/03 section 3 (experiment 16, QoS on the wire).
 
 Subscribes to std_msgs/String on --topic with the QoS given on the command line for
 --duration s and logs every sample (RECV q<seq>) and every QoS event with a monotonic

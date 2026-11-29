@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QoS publisher for docs/03 section 18 (experiment 16, QoS on the wire).
+"""QoS publisher for docs/03 section 3 (experiment 16, QoS on the wire).
 
 Publishes std_msgs/String "q<seq>" (seq = 1..count) on --topic with the QoS given on the
 command line, then stays alive for --linger s so late joiners / HEARTBEATs can be captured.

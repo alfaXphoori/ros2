@@ -1,4 +1,4 @@
-"""Shared QoS argument parsing for qos_pub.py / qos_sub.py (docs/03 section 18, experiment 16)."""
+"""Shared QoS argument parsing for qos_pub.py / qos_sub.py (docs/03 section 3, experiment 16)."""
 import time
 
 from rclpy.duration import Duration

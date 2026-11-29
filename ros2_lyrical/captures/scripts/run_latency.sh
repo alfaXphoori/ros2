@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Measured application-level end-to-end latency (rclpy) for ros2_lyrical/docs/03 section 10.
+# Measured application-level end-to-end latency (rclpy) for ros2_lyrical/docs/03 section 7.1.
 # Self-contained: needs Docker and the local image lyrical-wire:exp (built from ./Dockerfile).
 # Raw data: ./out/latency/<config>/run_XX.{csv,meta.json,snmp,pub.log,sub.log}
 # Summary : ../results/latency_summary.{json,csv}, ../results/latency_env.txt

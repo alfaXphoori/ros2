@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Experiment 17 (docs/03 section 19, docs/02 section 6.5): ONE message traced across layers,
+# Experiment 17 (docs/03 section 7.2, docs/04 section 6.5): ONE message traced across layers,
 # user space (ros2_tracing / LTTng-UST) + wire (tcpdump on both veth ends), no host privileges.
 #
 # Layout: two containers on Docker network trcnet (172.23.0.0/16), Fast DDS default transports

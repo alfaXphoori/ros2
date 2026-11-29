@@ -1,6 +1,6 @@
 # ROS 2 Lyrical Luth: Network Stack เชิงลึก (User Space → Kernel Space → ระหว่างเครื่อง)
 
-> **ลำดับการอ่าน:** ขั้นที่ 2 และ 4 จาก 8 ([ดูทั้งหมด](../README.md#ลำดับการอ่าน)) · ก่อนหน้า: [หน้า Data Paths](https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/data-paths.html) · ถัดไป: [ภาค 4 สถาปัตยกรรม](04_architectures.md)
+> **ลำดับการอ่าน:** ขั้นที่ 1, 2 และ 4 จาก 8 ([ดูทั้งหมด](../README.md#ลำดับการอ่าน)) · ก่อนหน้า: ไม่มี (เริ่มที่นี่) · อ่าน §0 แล้วเปิด[หน้า Data Paths](https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/data-paths.html) · อ่าน §4 แล้วเปิด [Packet Lab](https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/lyrical-packet-lab.html) บทที่ 1–16 · ถัดไป: [ภาค 2 สถาปัตยกรรม](02_architectures.md)
 
 > เอกสารอ้างอิงระดับนักวิจัย สำหรับใช้พัฒนาต่อยอด middleware / transport ของ ROS 2
 > สถานะ ณ 2026-11-24 · Distro: **Lyrical Luth** (LTS, ออก 22 พ.ค. 2026, ซัพพอร์ตถึง พ.ค. 2031)
@@ -11,26 +11,133 @@
 
 ---
 
-> **ภาค 4 (สถาปัตยกรรม):** [04_architectures.md](04_architectures.md) middleware internals, discovery, data path ในเครื่อง, deployment แบบ fleet/cloud และ security
+> **ภาค 2 (สถาปัตยกรรม):** [02_architectures.md](02_architectures.md) middleware internals, discovery, data path ในเครื่อง, deployment แบบ fleet/cloud และ security
 >
 > **ภาค 3 (ทดลองจริง):** [03_wire_experiments.md](03_wire_experiments.md) packet capture จาก Docker พร้อม pcap และสคริปต์ทำซ้ำ
 >
-> **ภาค 2 (ลึกกว่า):** [02_wire_format_and_kernel.md](02_wire_format_and_kernel.md) ครอบคลุม discovery ระดับ byte, reliable protocol และ DATA_FRAG, Fast DDS internals, Zenoh framing, การนับ `SO_RCVBUF`, latency/CPU budget, template การทดลอง และหัวข้อวิจัย R1–R13
+> **ภาค 4 (ลึกกว่า):** [04_wire_format_and_kernel.md](04_wire_format_and_kernel.md) ครอบคลุม discovery ระดับ byte, reliable protocol และ DATA_FRAG, Fast DDS internals, Zenoh framing, การนับ `SO_RCVBUF`, latency/CPU budget, template การทดลอง และหัวข้อวิจัย R1–R13
 
 **วัตถุประสงค์การเรียนรู้** อ่านภาคนี้จบแล้วควรทำได้ดังนี้
-1. อธิบายเส้นทางของ sample จาก `publish()` ผ่าน rcl → rmw → middleware → syscall และบอกได้ว่า copy เกิดที่ใด (§1–§2, §4)
-2. เปรียบเทียบ RMW 4 ตัวของ Lyrical ในด้าน discovery, SHM default และ daemon ที่ต้องรัน (§3, ตาราง §3.4)
-3. คำนวณ UDP port ของ RTPS จาก domain id และ participant id แล้วตรวจกับ pcap จริง (§3.1)
-4. ถอด frame 198 B ทีละชั้น (Ethernet/IPv4/UDP/RTPS) และบอกได้ว่าใครเขียนแต่ละ field (§5.4)
-5. ไล่ฟังก์ชันของ kernel ขา TX/RX และชี้จุดที่ packet ถูกทิ้งเมื่อ socket buffer เต็ม (§5.2, §5.3, §5.5)
+1. วาดชั้นของ ROS 2 ตั้งแต่ user code ถึง kernel บอกว่าแนวคิดหลัก (node, topic, service, action, parameter, QoS, executor, lifecycle, launch) อยู่ชั้นใด และไล่การเรียก `publish()` หนึ่งครั้งถึง callback ของผู้รับ (§0)
+2. อธิบายเส้นทางของ sample จาก `publish()` ผ่าน rcl → rmw → middleware → syscall และบอกได้ว่า copy เกิดที่ใด (§1–§2, §4)
+3. เปรียบเทียบ RMW 4 ตัวของ Lyrical ในด้าน discovery, SHM default และ daemon ที่ต้องรัน (§3, ตาราง §3.4)
+4. คำนวณ UDP port ของ RTPS จาก domain id และ participant id แล้วตรวจกับ pcap จริง (§3.1)
+5. ถอด frame 198 B ทีละชั้น (Ethernet/IPv4/UDP/RTPS) และบอกได้ว่าใครเขียนแต่ละ field (§5.4)
+6. ไล่ฟังก์ชันของ kernel ขา TX/RX และชี้จุดที่ packet ถูกทิ้งเมื่อ socket buffer เต็ม (§5.2, §5.3, §5.5)
 
-**พื้นฐานที่ควรมี** header ของ Ethernet/IPv4/UDP (port, MTU, fragmentation) · อ่าน hex และ little-endian · ROS 2 pub/sub ระดับใช้งาน (node, topic, `ros2 run`) · Linux CLI · ยังไม่ต้องอ่านภาคอื่นก่อน (แนะนำหน้า Data Paths ตามขั้น 1 ใน README)
+**พื้นฐานที่ควรมี** §0 ต้องการแค่ ROS 2 pub/sub ระดับใช้งาน (node, topic, `ros2 run`) · §1–§9 เพิ่ม: header ของ Ethernet/IPv4/UDP (port, MTU, fragmentation) · อ่าน hex และ little-endian · Linux CLI · เป็นภาคแรก ไม่ต้องอ่านภาคอื่นก่อน (แนะนำหน้า Data Paths ต่อจาก §0 ตามขั้น 1 ใน README)
 
 แบบฝึกหัด: [exercises.md ภาค 1](exercises.md#ภาค-1) · คำศัพท์: [glossary.md](glossary.md) · สรุปย่อหนึ่งหน้า: [cheatsheet.md](cheatsheet.md)
 
 ---
 
-## 0. ข้อเท็จจริงหลักของ Lyrical ที่เกี่ยวกับ network [V]
+## 0. ภาพรวมทั้งระบบของ ROS 2
+
+![anim-arch-ros2-overview](../diagrams/anim-arch-ros2-overview.svg)
+
+หัวข้อ 1–9 ของภาคนี้และภาค 2–4 ลงลึกเฉพาะเส้นทางของข้อมูล หัวข้อนี้เป็นแผนที่ของทั้งระบบ คือมีชั้นอะไรบ้าง แนวคิดแต่ละตัวของ ROS 2 อยู่ชั้นไหน และอ่านต่อหรือดูผลวัดได้ที่ใด เนื้อหาส่วนใหญ่เป็นความรู้มาตรฐานของ ROS 2 **[K]** ที่ใช้ได้ข้าม distro ข้อความที่มี [V] ระบุหัวข้อที่ตรวจไว้แล้ว
+
+### 0.1 สถาปัตยกรรมแบบชั้น
+
+[K ยกเว้นที่ระบุ]
+
+| ชั้น | package หลัก | ภาษา | หน้าที่ |
+|---|---|---|---|
+| user code | node ของผู้ใช้, launch file | C++, Python ฯลฯ | logic ของงาน: สร้าง node, publisher, subscription, timer, service |
+| client library | `rclcpp`, `rclpy` (ทางการ); `rclc`, `rclrs` ฯลฯ (community) | ตามภาษาของผู้ใช้ | API ตามสำนวนของภาษา, executor, callback group, intra-process และ component (rclcpp) |
+| rcl | `rcl`, `rcl_action`, `rcl_lifecycle`, `rcl_yaml_param_parser` | C | logic ที่ทุกภาษาใช้ร่วมกัน: init/shutdown ของ context, resolve ชื่อและ remapping, อ่าน `--ros-args`, wait set, graph query ทำให้ client library ทุกภาษามีพฤติกรรมเดียวกัน |
+| rmw interface | `rmw` (header), `rmw_implementation` (ตัวโหลดตาม `RMW_IMPLEMENTATION`) | C | ABI กลาง เช่น `rmw_publish`, `rmw_take`, `rmw_wait` |
+| rmw implementation | `rmw_fastrtps_cpp` (default [V §0.5]), `rmw_cyclonedds_cpp`, `rmw_zenoh_cpp`, `rmw_connextdds` | C++ | แปลง entity ของ ROS เป็น entity ของ middleware ([ภาค 2 §1](02_architectures.md#1-rmw-เป็น-plugin-middleware-4-ตัวหลัง-c-abi-เดียวกัน); รุ่นของแต่ละตัว: [หัวข้อ 0.5 ของภาคนี้](#05-ข้อเท็จจริงหลักของ-lyrical-ที่เกี่ยวกับ-network-v)) |
+| middleware | Fast DDS, Cyclone DDS, Zenoh, Connext | C++ / C / Rust | discovery, reliability, transport (UDP, TCP, SHM) |
+| OS และ network | Linux kernel, driver, NIC | C | socket, IP, qdisc, driver ([§4](#4-ขอบเขตระหว่าง-user-space-กับ-kernel-k)–[§5](#5-kernel-space-เส้นทางของ-packet-k)) |
+
+ภาพของแต่ละชั้นในระดับ thread, syscall และ copy อยู่ใน[§1](#1-ภาพรวมแต่ละชั้น)–[§2](#2-user-space-ละเอียด) ส่วนที่ไม่ได้อยู่ในกองชั้นเดียวแต่ตัดผ่านหลายชั้นมี 4 ส่วน
+
+| ส่วน | package | บทบาท |
+|---|---|---|
+| interface definition (rosidl pipeline) | `rosidl_adapter`, `rosidl_parser`, `rosidl_generator_c` / `_cpp` / `_py` | `.msg` / `.srv` / `.action` → `.idl` (โดย `rosidl_adapter`) → generator สร้าง struct/class ของ C, C++ และ Python ตอน build → type support |
+| type support | static: `rosidl_typesupport_fastrtps_c` / `_cpp` (โค้ด serialize ที่ generate ต่อ type); dynamic: `rosidl_typesupport_introspection_c` / `_cpp` (ตารางชื่อ ชนิด และ offset ของ field ให้ rmw อ่านตอน runtime) | rmw ใช้ type support แปลง message เป็น CDR; `rmw_fastrtps_cpp` resolve ไปที่ `rosidl_typesupport_fastrtps_cpp` [V §2.4] ส่วนการจับคู่ของ rmw ตัวอื่นเป็น [K]; type hash `RIHS01_…` ที่คำนวณจากคำนิยาม type ถูกส่งไปกับ endpoint ([ภาค 4 §1.3](04_wire_format_and_kernel.md#13-sedp-dataw--datar-ประกาศ-endpoint), [ภาค 2 §3](02_architectures.md#3-topic--service--action-บน-middleware)) |
+| utility | `rcutils` (C), `rcpputils` (C++) | logging macro, allocator, error state, helper ของ string/filesystem ที่ rcl, rmw และ client library ใช้ร่วม |
+| tracing | `tracetools` (ros2_tracing) | tracepoint ฝังใน rclcpp, rcl และ rmw บันทึกผ่าน LTTng-UST; รายชื่อ tracepoint ใน Lyrical [V [ภาค 4 §6.4](04_wire_format_and_kernel.md#64-แผนวัดให้ครบทุกช่วง)], ปิดตอน runtime ด้วย `TRACETOOLS_RUNTIME_DISABLE=1` [V §0.5], ใช้จริงใน[ภาค 3 §7.2](03_wire_experiments.md#72-trace-หนึ่ง-sample-ข้ามชั้น-การทดลองที่-17) |
+
+ผลของการแบ่งชั้นแบบนี้: เปลี่ยนภาษาได้โดย semantics ไม่เปลี่ยน (rcl ร่วมกัน) และเปลี่ยน middleware ได้โดยไม่ build node ใหม่ (rmw) แต่ type support ต้อง generate ให้ครบทุกภาษาและทุกรูปแบบที่ rmw ต้องการตอน build ของ package interface
+
+### 0.2 แนวคิดของ ROS graph และกลไกรอบข้าง
+
+[K ยกเว้นที่ระบุ]
+
+**(ก) entity ใน graph**
+- **node**: หน่วยการคำนวณที่มีชื่อ เป็นเจ้าของ publisher, subscription, service, timer และ parameter หลาย node อยู่ใน process เดียวกันได้ บน DDS ไม่มี entity ชื่อ node: rmw บอกว่า endpoint ใดเป็นของ node ใดผ่าน `ros_discovery_info` [V [ภาค 4 §1.4](04_wire_format_and_kernel.md#14-ros-graph-ขี่อยู่บน-dds-อย่างไร-ros_discovery_info)] บน Zenoh ใช้ liveliness token ([ภาค 2 §1](02_architectures.md#1-rmw-เป็น-plugin-middleware-4-ตัวหลัง-c-abi-เดียวกัน))
+- **namespace / remapping**: ชื่อเต็ม = namespace + ชื่อ เปลี่ยนตอนรันได้โดยไม่แก้โค้ด เช่น `--ros-args -r chatter:=talk -r __ns:=/robot_1` (rcl เป็นผู้ resolve)
+- **topic**: pub/sub แบบหลายต่อหลาย ผู้ส่งไม่รู้จักผู้รับ หนึ่ง topic หนึ่ง type
+- **service**: request/response; บน DDS เป็น topic คู่ `rq/…Request` + `rr/…Reply` ([ภาค 2 §3](02_architectures.md#3-topic--service--action-บน-middleware))
+- **action**: งานที่ใช้เวลานานพร้อม goal, feedback, result และ cancel ประกอบจาก 3 service + 2 topic ไม่ใช่ transport ใหม่ ([ภาค 2 §3](02_architectures.md#3-topic--service--action-บน-middleware))
+- **parameter**: ค่าตั้งต่อ node อ่าน/เขียนจากภายนอกผ่าน service ชุดหนึ่งของ node นั้น (เช่น get/set/list/describe) และประกาศการเปลี่ยนแปลงลง topic `/parameter_events` (publisher ของ `/parameter_events` เห็นใน talker [V [ภาค 3 §7.2.1](03_wire_experiments.md#721-setup)] และยังอยู่แม้สร้าง node ด้วย `start_parameter_services=False` [V [ภาค 3 §3.1](03_wire_experiments.md#31-setup-และรายการ-case)])
+- **QoS profile**: ชุดนโยบายต่อ endpoint (reliability, durability, history/depth, deadline, lifespan, liveliness) สองฝั่งต้องเข้ากันจึงจะ match
+- **`ROS_DOMAIN_ID`**: แบ่ง graph เป็นกลุ่มที่มองไม่เห็นกัน บน DDS ใช้คำนวณ UDP port ([ภาค 2 §5.1](02_architectures.md#51-หุ่นยนต์หลายเครื่องคอมพิวเตอร์บน-lan-เดียว-a-ในภาพ)) บน Zenoh เป็นส่วนแรกของ key expression [V [ภาค 4 §4.3](04_wire_format_and_kernel.md#43-key-expression-ที่-rmw_zenoh_cpp-ใช้)]
+
+**(ข) กลไกการทำงาน**
+- **context**: state ของการ init หนึ่งครั้ง (`rclcpp::init()` / `rclpy.init()`) ผูกกับ participant หรือ session ของ middleware ([ภาค 2 §1](02_architectures.md#1-rmw-เป็น-plugin-middleware-4-ตัวหลัง-c-abi-เดียวกัน) แถว "หน่วยหลักต่อ context") และกับ enclave ของ SROS2 ([ภาค 2 §6.1](02_architectures.md#61-sros2-dds-security-k-omg-dds-security-v11--เอกสาร-sros2))
+- **guard condition**: flag ที่โค้ดสั่ง trigger ได้เองเพื่อปลุก wait set เช่น ตอน shutdown หรือเมื่อ graph เปลี่ยน
+- **wait set**: ชุดของ subscription, timer, service, client และ guard condition ที่รอพร้อมกันในการเรียก `rcl_wait()` → `rmw_wait()` ครั้งเดียว
+- **executor**: loop ที่รอ (ผ่าน wait set หรือคิวของ event) แล้วเรียก callback ที่พร้อม ชนิดของ executor ใน Lyrical และกลไกรอถึงระดับ `futex`: [§2.2](#22-executor-และ-wait-mechanism-vk)
+- **callback group**: MutuallyExclusive (callback ในกลุ่มเดียวกันไม่รันซ้อนกัน) หรือ Reentrant (รันขนานได้) มีผลเมื่อ executor มีหลาย thread ใช้แยก callback ที่ critical ([ภาค 2 §7](02_architectures.md#7-สถาปัตยกรรมสำหรับงาน-real-time-k))
+
+**(ค) การจัดโครงสร้างระบบ**
+- **lifecycle (managed) node**: node ที่มี state machine มาตรฐาน primary state คือ unconfigured, inactive, active และ finalized เปลี่ยนด้วย transition (configure, activate, deactivate, cleanup, shutdown) ที่เปิดเป็น service ให้ node อื่นสั่งได้ implement ใน `rcl_lifecycle` + `rclcpp_lifecycle` ใช้คุมลำดับการเริ่มระบบ (เช่น driver ต้อง active ก่อน controller)
+- **component / composition**: node ที่ build เป็น shared library แล้วโหลดเข้า container process ตอน runtime เปิดทางไปสู่ intra-process ([ภาค 2 §4](02_architectures.md#4-data-path-ภายในเครื่องเดียวกัน))
+- **launch**: `launch` (แกนกลาง ไม่ผูกกับ ROS) + `launch_ros` (action เฉพาะ ROS เช่น `Node`, `ComposableNodeContainer`) เขียนได้ทั้ง Python, XML และ YAML ใช้เริ่มหลาย process พร้อม parameter, remapping และ namespace
+- **ros2 CLI และ daemon**: `ros2cli` เป็นที่มาของคำสั่ง `ros2 <verb>` (topic, node, service, param, …) daemon เป็น process เบื้องหลังที่อยู่ใน graph ตลอดและ cache ข้อมูล graph ไว้ให้ CLI ตอบเร็วโดยไม่ต้องรอ discovery ใหม่ทุกครั้ง (`ros2 daemon status|stop|start`) จึงอาจแสดง graph ที่เก่ากว่าความจริงได้ชั่วขณะ ใน Discovery Server ต้องเป็น super client จึงเห็น graph ทั้งหมด ([ภาค 2 §2.2](02_architectures.md#22-fast-dds-discovery-server-k))
+
+**(ง) ecosystem ที่ใช้บ่อย (ย่อ)**
+- **tf2**: ระบบ transform ระหว่าง coordinate frame ตามเวลา transform ที่เปลี่ยนตามเวลาอยู่บน `/tf` ส่วนที่คงที่อยู่บน `/tf_static` ซึ่งใช้ durability แบบ TRANSIENT_LOCAL ให้ node ที่มาทีหลังได้รับ (พฤติกรรม TRANSIENT_LOCAL บนสาย: [ภาค 3 §3.2](03_wire_experiments.md#32-transient_local-สิ่งที่ส่งซ้ำให้-reader-ที่มาทีหลัง))
+- **rosbag2**: บันทึกและเล่นซ้ำ topic ในรูปที่ serialize แล้วผ่าน storage plugin; Lyrical เพิ่ม event `/events/rosbag2_messages_lost` [V §0.5]
+
+### 0.3 แผนที่: แนวคิด → ชั้น → อ่านต่อ → ผลวัด
+
+"อ่านต่อ" ชี้ไปที่หัวข้อที่ลงรายละเอียด "ผลวัด" คือการทดลองในภาค 3 ที่วัดแนวคิดนั้นโดยตรง ([ตารางสรุป ภาค 3 §1.1](03_wire_experiments.md#11-สรุปผลสำคัญของการทดลองที่-117))
+
+| แนวคิด | ชั้นที่ implement | อ่านต่อ | ผลวัดในภาค 3 |
+|---|---|---|---|
+| topic: หนึ่ง sample บนสาย | ทุกชั้น | [§2.1](#21-rclcpp--rcl--rmw-k-ยืนยันโครงสร้างจาก-repo), [§5.4](#54-packet-จริงระดับ-byte-หนึ่ง-sample-บนสาย) | การทดลอง 1, 10, 3 ([ภาค 3 §2.1](03_wire_experiments.md#21-fast-dds-ค่าเริ่มต้น-หนึ่ง-sample-ของ-talker-การทดลองที่-1)–[§2.3](03_wire_experiments.md#23-zenoh-sample-เดียวกันผ่าน-rmw_zenoh_cpp-การทดลองที่-3)) |
+| node และ graph บน DDS | rmw (`ros_discovery_info`) + SPDP/SEDP | [ภาค 4 §1.4](04_wire_format_and_kernel.md#14-ros-graph-ขี่อยู่บน-dds-อย่างไร-ros_discovery_info) | traffic ของ `ros_discovery_info` ในการทดลอง 1 ([ภาค 3 §2.1](03_wire_experiments.md#21-fast-dds-ค่าเริ่มต้น-หนึ่ง-sample-ของ-talker-การทดลองที่-1)) |
+| discovery, domain id | rmw + middleware | [ภาค 2 §2](02_architectures.md#2-discovery-architecture), [ภาค 4 §1](04_wire_format_and_kernel.md#1-discovery-บนสาย-ระดับ-byte) | การทดลอง 1 ([ภาค 3 §2.1](03_wire_experiments.md#21-fast-dds-ค่าเริ่มต้น-หนึ่ง-sample-ของ-talker-การทดลองที่-1)), 10 ([ภาค 3 §2.2.3](03_wire_experiments.md#223-discovery-ที่เห็นใน-capture-v-cyclone_exp10_summarytxt)) |
+| Zenoh router | middleware (process แยก) | [ภาค 2 §2.3](02_architectures.md#23-zenoh-router-rmw_zenoh-default-v-ภาค-1-33) | การทดลอง 3 ([ภาค 3 §2.3](03_wire_experiments.md#23-zenoh-sample-เดียวกันผ่าน-rmw_zenoh_cpp-การทดลองที่-3)), 11 ([ภาค 3 §6](03_wire_experiments.md#6-zenoh-router-ล้มกลางทาง-docker-kill-router-การทดลองที่-11)) |
+| QoS | client library → rcl → rmw → middleware | [ภาค 4 §1.6](04_wire_format_and_kernel.md#16-qos--byte-บนสาย) | การทดลอง 16 ([ภาค 3 §3](03_wire_experiments.md#3-qos-บนสาย-การทดลองที่-16)) |
+| reliability กับ message ใหญ่ | middleware + kernel | [ภาค 4 §2](04_wire_format_and_kernel.md#2-reliable-protocol-บนสาย) | การทดลอง 2, 5–7, 9, 12, 13 ([ภาค 3 §4](03_wire_experiments.md#4-message-ใหญ่และ-reliability)) |
+| service, action | rcl / `rcl_action` + rmw | [ภาค 2 §3](02_architectures.md#3-topic--service--action-บน-middleware) | ยังไม่ได้วัด |
+| parameter | client library (parameter service) + topic `/parameter_events` | 0.2 (ก) | ยังไม่ได้วัด (เห็นเพียงว่ามี publisher ของ `/parameter_events`) |
+| executor, callback | client library | [§2.2](#22-executor-และ-wait-mechanism-vk), [ภาค 2 §7](02_architectures.md#7-สถาปัตยกรรมสำหรับงาน-real-time-k) | ช่วง `rmw_take` → `callback_start` ในการทดลอง 17 ([ภาค 3 §7.2](03_wire_experiments.md#72-trace-หนึ่ง-sample-ข้ามชั้น-การทดลองที่-17)); ยังไม่ได้เทียบ executor แต่ละชนิด |
+| intra-process, composition | rclcpp | [§2.3](#23-กลไกลด-copy-มีอยู่-4-แบบ-และเป็นอิสระต่อกัน-v), [ภาค 2 §4](02_architectures.md#4-data-path-ภายในเครื่องเดียวกัน) | ยังไม่ได้วัด |
+| SHM ในเครื่องเดียวกัน | middleware | [ภาค 2 §4](02_architectures.md#4-data-path-ภายในเครื่องเดียวกัน), [ภาค 4 §3.4](04_wire_format_and_kernel.md#34-shm-transport-ในระดับ-os) | การทดลอง 4 ([ภาค 3 §5.1](03_wire_experiments.md#51-fast-dds-shm-ในเครื่องเดียวกัน-การทดลองที่-4)), 14 ([ภาค 3 §5.2](03_wire_experiments.md#52-fast-dds-shm-ข้าม-container-ipc-namespace-การทดลองที่-14)) |
+| latency end-to-end | ทุกชั้น | [ภาค 4 §6](04_wire_format_and_kernel.md#6-แบบจำลอง-latency--cpu--memory-bandwidth) | การทดลอง 8 ([ภาค 3 §7.1](03_wire_experiments.md#71-latency-end-to-end-ที่วัดจริงด้วย-rclpy-การทดลองที่-8)), 17 ([ภาค 3 §7.2](03_wire_experiments.md#72-trace-หนึ่ง-sample-ข้ามชั้น-การทดลองที่-17)) |
+| tracing ข้ามชั้น | `tracetools` ใน rclcpp, rcl, rmw | [ภาค 4 §6.4](04_wire_format_and_kernel.md#64-แผนวัดให้ครบทุกช่วง)–[§6.5](04_wire_format_and_kernel.md#65-ระเบียบวิธีวัด-clock-sync-และ-trace-จริงหนึ่ง-sample) | การทดลอง 17 ([ภาค 3 §7.2](03_wire_experiments.md#72-trace-หนึ่ง-sample-ข้ามชั้น-การทดลองที่-17)) |
+| security (SROS2) | rmw + plugin ของ DDS-Security | [ภาค 2 §6](02_architectures.md#6-security-architecture) | การทดลอง 15 ([ภาค 3 §2.4](03_wire_experiments.md#24-sros2-enforce-บนสาย-การทดลองที่-15)) |
+| lifecycle node, launch, ros2 daemon, tf2, rosbag2 | `rclcpp_lifecycle`, `launch_ros`, `ros2cli`, ecosystem | 0.2 (ค)–(ง) | ยังไม่ได้วัด |
+
+### 0.4 ตามการเรียก publish หนึ่งครั้ง
+
+ลำดับนี้คือเส้นทางของ talker → listener ข้ามเครื่องด้วย RMW default (จุดในภาพวิ่งตามลำดับเดียวกัน) แต่ละขั้นบอกชั้นและที่อ่านต่อ ชื่อ tracepoint ใช้ตามที่บันทึกได้จริงใน[ภาค 3 §7.2](03_wire_experiments.md#72-trace-หนึ่ง-sample-ข้ามชั้น-การทดลองที่-17) ส่วนจุดที่เกิด copy อยู่ใน[§2.1 ของภาคนี้](#21-rclcpp--rcl--rmw-k-ยืนยันโครงสร้างจาก-repo)
+
+1. **user code** เรียก `publisher->publish(msg)`
+2. **rclcpp** ตรวจ intra-process: ถ้ามี subscription ใน process เดียวกันที่เปิด intra-process ส่ง pointer ให้โดยไม่ผ่าน rmw ([ภาค 2 §4](02_architectures.md#4-data-path-ภายในเครื่องเดียวกัน)) ถ้ามีผู้รับนอก process rclcpp ยิง tracepoint `ros2:rclcpp_publish` แล้วไปต่อขั้น 3 [K: ลำดับภายใน rclcpp]
+3. **rcl**: `rcl_publish()` (`ros2:rcl_publish`)
+4. **rmw**: `rmw_publish()` (`ros2:rmw_publish`) rmw อ่าน source timestamp ที่จะกลายเป็น INFO_TS ของ frame [V ภาค 3 §7.2.1]
+5. **type support** serialize เป็น CDR ([§5.4](#54-packet-จริงระดับ-byte-หนึ่ง-sample-บนสาย)) ใน `rmw_fastrtps` ขั้นนี้อาจเกิดหลัง tracepoint `rmw_publish` [K: ข้อสังเกตใน[ภาค 3 §7.2.4](03_wire_experiments.md#724-เทียบกับแบบจำลอง-latency-ของภาค-4-61)]
+6. **middleware writer**: DataWriter เก็บ sample ใน history แล้วประกอบ RTPS message (Zenoh: `put()` ลง session) ([ภาค 4 §3.1](04_wire_format_and_kernel.md#31-เส้นทางส่ง-class-และ-syscall), [ภาค 4 §4.4](04_wire_format_and_kernel.md#44-หนึ่ง-publish-กลายเป็นอะไร))
+7. **transport**: syscall `sendmsg` บน UDP socket ใน thread ผู้เรียก [V ภาค 4 §3.1] (หรือ `memcpy` ลง SHM ถ้าอยู่เครื่องเดียวกัน) ([§4 ของภาคนี้](#4-ขอบเขตระหว่าง-user-space-กับ-kernel-k))
+8. **kernel TX → สาย → kernel RX** ([§5.5](#55-เส้นทางใน-linux-kernel-ทีละฟังก์ชัน-tx-และ-rx)); frame จริงของขั้นนี้ยาว 198 B ([ภาค 3 §2.1](03_wire_experiments.md#21-fast-dds-ค่าเริ่มต้น-หนึ่ง-sample-ของ-talker-การทดลองที่-1))
+9. **receive thread ของ middleware** (`dds.udp.<port>`) ถูกปลุกแล้ว `recvmsg` และ parse RTPS ([ภาค 4 §5.5](04_wire_format_and_kernel.md#55-จาก-sock_def_readable-ถึง-thread-ของผู้ใช้))
+10. **reader history**: sample เข้า history ของ DataReader; ถ้า RELIABLE มี HEARTBEAT/ACKNACK คุมการส่งซ้ำ ([ภาค 4 §2](04_wire_format_and_kernel.md#2-reliable-protocol-บนสาย))
+11. **rmw แจ้ง executor**: ปลุก `rmw_wait()` ของ wait set ที่รออยู่ หรือ push event เข้าคิวของ EventsExecutor ([§2.2](#22-executor-และ-wait-mechanism-vk))
+12. **executor** ตื่นแล้วเรียก `rmw_take()` ซึ่ง deserialize CDR กลับเป็น message (`ros2:rmw_take`) บน thread ของ executor ไม่ใช่ receive thread [V ภาค 3 §7.2.3]
+13. **rcl → rclcpp → callback**: `ros2:rcl_take` → `ros2:rclcpp_take` → `ros2:callback_start` → `ros2:callback_end`
+
+ผลวัดของลำดับนี้ใน[ภาค 3 §7.2.3](03_wire_experiments.md#723-ผล-การกระจายใน-run-เดียวกัน-n--35-n--539-v): ชั้น rclcpp/rcl/rmw ที่ tracepoint เห็นข้างในรวมกันไม่ถึง 10 µs ต่อฝั่ง ส่วนกว่า 90% ของ median 404 µs (`rclcpp_publish` → `callback_start`) อยู่ในสองช่วงที่ tracepoint มองไม่เห็นข้างใน คือหลัง `rmw_publish` จนถึง frame ออก (ขั้น 5–7 และขา TX ของขั้น 8) และจาก frame เข้าจนถึง `rmw_take` (ขา RX ของขั้น 8 ถึงขั้น 12) การแยกต่อต้องใช้ kernel tracing [V]
+
+### 0.5 ข้อเท็จจริงหลักของ Lyrical ที่เกี่ยวกับ network [V]
+
+ตารางนี้รวมรุ่นของ package และข้อเท็จจริงเฉพาะของ Lyrical ที่หัวข้อต่อจากนี้และภาคอื่นอ้างถึง
 
 | หัวข้อ | ค่าใน Lyrical | แหล่ง |
 |---|---|---|
@@ -119,7 +226,7 @@
 | 2 | CDR buffer → sk_buff | kernel (`copy_from_user` ใน sendmsg) |
 | 3 | sk_buff → NIC (DMA, ไม่นับ CPU copy) / loopback ข้าม skb | kernel |
 | 4 | sk_buff → user buffer | kernel (`copy_to_user` ใน recvmsg) |
-| 4′ | RX DMA buffer → skb ใหม่ | kernel driver ที่ copy ทุก packet เช่น `r8169` ไม่ใช้ page pool จึงมี copy ฝั่งรับใน kernel 2 รอบ [แก้ไข 2026-11-24 ตามภาค 2] |
+| 4′ | RX DMA buffer → skb ใหม่ | kernel driver ที่ copy ทุก packet เช่น `r8169` ไม่ใช้ page pool จึงมี copy ฝั่งรับใน kernel 2 รอบ [แก้ไข 2026-11-24 ตามภาค 4] |
 | 5 | CDR → message C++ | rmw (deserialize) |
 
 ถ้าส่งผ่าน DDS history (KEEP_LAST/RELIABLE) อาจมี copy เพิ่มเข้า history cache ด้วย ขึ้นกับ implementation
@@ -186,10 +293,10 @@ User unicast     = 7400 + 250·domain + 11 + 2·participantId
 **Transports ของ Fast DDS**
 - `UDPv4` (default) และ `SHM` (default บนเครื่องเดียวกัน: Fast DDS เปิด SHM transport ให้อัตโนมัติ)
 - `FASTDDS_BUILTIN_TRANSPORTS=DEFAULT|UDPv4|SHM|LARGE_DATA|...` โดย `LARGE_DATA` ใช้ TCP สำหรับ user data + UDP สำหรับ discovery + SHM ช่วยแก้ปัญหา IP fragmentation ของข้อความใหญ่ (ดูตาราง tuning และผลวัดใน[ภาค 3 §4.4](03_wire_experiments.md#44-dds-tuning-ต่อ-rmw-การทดลองที่-13))
-- **Data-sharing delivery**: zero-copy ระหว่าง DataWriter/DataReader บน host เดียวกัน แต่ `rmw_fastrtps_cpp` ของ Lyrical **สั่ง `data_sharing().off()` เป็นค่าเริ่มต้น** ทั้ง writer และ reader จะเปิดได้ต้องตั้ง `RMW_FASTRTPS_USE_QOS_FROM_XML=1` พร้อม XML profile [แก้ไข 2026-11-24 ตามภาค 2]
+- **Data-sharing delivery**: zero-copy ระหว่าง DataWriter/DataReader บน host เดียวกัน แต่ `rmw_fastrtps_cpp` ของ Lyrical **สั่ง `data_sharing().off()` เป็นค่าเริ่มต้น** ทั้ง writer และ reader จะเปิดได้ต้องตั้ง `RMW_FASTRTPS_USE_QOS_FROM_XML=1` พร้อม XML profile [แก้ไข 2026-11-24 ตามภาค 4]
 - Native Buffers / `rosidl::Buffer` integration [V] (ข่าวจาก eProsima และ release notes)
 
-**SHM ในระดับ OS** [K]: Fast DDS 3.6.x สร้าง segment ใน `/dev/shm` ชื่อ `fastdds_port<N>` และ `fastdds_<uuid>` (data-sharing ใช้ `fast_datasharing_…`) [แก้ไข 2026-11-24 ตามภาค 2] แล้ว map ด้วย `mmap` ใช้ named semaphore/futex แจ้งเตือน และมี port file ไว้ประกาศ "SHM port" ถ้า process crash อาจมีไฟล์ค้าง ล้างได้ด้วย `fastdds shm clean`
+**SHM ในระดับ OS** [K]: Fast DDS 3.6.x สร้าง segment ใน `/dev/shm` ชื่อ `fastdds_port<N>` และ `fastdds_<uuid>` (data-sharing ใช้ `fast_datasharing_…`) [แก้ไข 2026-11-24 ตามภาค 4] แล้ว map ด้วย `mmap` ใช้ named semaphore/futex แจ้งเตือน และมี port file ไว้ประกาศ "SHM port" ถ้า process crash อาจมีไฟล์ค้าง ล้างได้ด้วย `fastdds shm clean`
 
 ### 3.2 `rmw_cyclonedds_cpp` + Cyclone DDS 11.0.x [V: เวอร์ชัน · K: รายละเอียด]
 - ตั้งค่าผ่าน XML ใน `CYCLONEDDS_URI` (เช่น `General/Interfaces`, `Internal/SocketReceiveBufferSize`, `General/MaxMessageSize`) ดูตาราง tuning และผลวัดใน[ภาค 3 §4.4](03_wire_experiments.md#44-dds-tuning-ต่อ-rmw-การทดลองที่-13)
@@ -239,7 +346,7 @@ shared_memory: {
 
 | การทำงาน | syscall / กลไก | ข้อสังเกต |
 |---|---|---|
-| ส่ง UDP | `setsockopt(SO_SNDTIMEO)` + `sendmsg` | Fast DDS 3.6.x เรียก 2 syscall ต่อ datagram ไม่พบ `sendmmsg` ใน Fast DDS, Cyclone หรือ Zenoh [แก้ไข 2026-11-24 ตามภาค 2] |
+| ส่ง UDP | `setsockopt(SO_SNDTIMEO)` + `sendmsg` | Fast DDS 3.6.x เรียก 2 syscall ต่อ datagram ไม่พบ `sendmmsg` ใน Fast DDS, Cyclone หรือ Zenoh [แก้ไข 2026-11-24 ตามภาค 4] |
 | รับ UDP | `recvmsg` ใน receive thread แบบ blocking หรือ `epoll` | Fast DDS ใช้ thread ต่อ locator |
 | ส่ง/รับ TCP | `send`/`recv`, `epoll` | Zenoh, Fast DDS TCP/LARGE_DATA |
 | SHM | `shm_open` + `mmap` (`/dev/shm`, tmpfs) | ข้อมูลไม่ผ่าน kernel network stack |
@@ -300,7 +407,7 @@ cat /proc/net/snmp ; ss -uamp ; ethtool -S <iface> | grep -i drop
 
 ![anim-rtps-packet-anatomy](../diagrams/anim-rtps-packet-anatomy.svg)
 
-> **[แก้ไข 2026-11-27 ตาม capture ภาค 3]:** ฉบับก่อนใช้ frame สังเคราะห์ 122 B (`std_msgs/String`, readerId `UNKNOWN`, ไม่มี INFO_DST และ statistics submessage) ตอนนี้เปลี่ยนเป็น frame จริงจาก[ภาค 3](03_wire_experiments.md) ยาว **198 B** frame 122 B เดิมคือ frame เดียวกันนี้ที่ตัด INFO_DST 16 B และ statistics submessage `0x80` 60 B ออก (198 − 16 − 60 = 122) ซึ่งเป็นรูปสมมติของ build ที่ปิด `FASTDDS_STATISTICS` และไม่ได้ใส่ INFO_DST (ยังไม่ได้ capture build แบบนั้น) binary `.deb` ของ Lyrical build Fast DDS ด้วย `-DSECURITY=ON` (RTPS version 2.3) และเปิด `FASTDDS_STATISTICS` ตามค่าเริ่มต้น ผู้ที่ build จาก source โดยไม่ใส่ flag จะได้ version 2.2 รายละเอียดอยู่ใน[ภาค 2 §3.7](02_wire_format_and_kernel.md#37-build-option-ที่เปลี่ยน-byte-บนสาย) ภาพ animation ด้านบนสร้างจาก frame นี้โดยตรง (`tools/gen_packet_kernel_svgs.py` อ่าน frame 95 จาก pcap)
+> **[แก้ไข 2026-11-27 ตาม capture ภาค 3]:** ฉบับก่อนใช้ frame สังเคราะห์ 122 B (`std_msgs/String`, readerId `UNKNOWN`, ไม่มี INFO_DST และ statistics submessage) ตอนนี้เปลี่ยนเป็น frame จริงจาก[ภาค 3](03_wire_experiments.md) ยาว **198 B** frame 122 B เดิมคือ frame เดียวกันนี้ที่ตัด INFO_DST 16 B และ statistics submessage `0x80` 60 B ออก (198 − 16 − 60 = 122) ซึ่งเป็นรูปสมมติของ build ที่ปิด `FASTDDS_STATISTICS` และไม่ได้ใส่ INFO_DST (ยังไม่ได้ capture build แบบนั้น) binary `.deb` ของ Lyrical build Fast DDS ด้วย `-DSECURITY=ON` (RTPS version 2.3) และเปิด `FASTDDS_STATISTICS` ตามค่าเริ่มต้น ผู้ที่ build จาก source โดยไม่ใส่ flag จะได้ version 2.2 รายละเอียดอยู่ใน[ภาค 4 §3.7](04_wire_format_and_kernel.md#37-build-option-ที่เปลี่ยน-byte-บนสาย) ภาพ animation ด้านบนสร้างจาก frame นี้โดยตรง (`tools/gen_packet_kernel_svgs.py` อ่าน frame 95 จาก pcap)
 
 ตัวอย่างนี้คือ frame 95 ใน [`captures/exp1_fastdds_default.pcap`](../captures/exp1_fastdds_default.pcap) (การทดลองที่ 1 ของภาค 3): `demo_nodes_cpp talker` ส่ง `example_interfaces/msg/String` ค่า `"Hello World: 1"` บน topic `/chatter` (ชื่อบนสาย `rt/chatter`, type บนสาย `example_interfaces::msg::dds_::String_`) ผ่าน `rmw_fastrtps_cpp` (`ros-lyrical-fastdds 3.6.2` จาก apt) แบบ UDPv4 unicast จาก container 172.20.0.3 ไปยัง listener 172.20.0.2 ที่ domain 0, participant 0 ทุก byte มาจาก capture จริง (MAC, IP, guidPrefix และ timestamp เป็นค่าของ container ในการทดลอง) [V: capture ภาค 3, ถอดด้วย `tools/rtps_peek.py frame`]
 
@@ -416,7 +523,7 @@ sudo grep -w -E 'udp_sendmsg|gro_receive_skb|__udp_enqueue_schedule_skb' /proc/k
 | Discovery ข้าม subnet | multicast ข้าม router ไม่ได้ → ต้องใช้ `ROS_STATIC_PEERS`, Discovery Server หรือ initial peers | router ↔ router ผ่าน TCP endpoint |
 | NAT / Internet | ยาก (RTPS ฝัง IP ไว้ใน payload) | ทำได้ (client→router, รองรับ TLS/QUIC) |
 | Security | SROS2 = DDS-Security (PKI auth, access control, AES-GCM) | TLS/mTLS + ACL (`zenoh_security_tools`) |
-| QoS ในระดับเครือข่าย | Fast DDS 3.6.x **ไม่ตั้ง DSCP/`SO_PRIORITY`** (ทิ้ง `transport_priority`) [แก้ไข 2026-11-24 ตามภาค 2] ต้องจัดลำดับนอก middleware เช่น `tc`/nftables หรือ `taprio`/`mqprio` สำหรับ TSN | ระดับ priority ของ Zenoh + DSCP config |
+| QoS ในระดับเครือข่าย | Fast DDS 3.6.x **ไม่ตั้ง DSCP/`SO_PRIORITY`** (ทิ้ง `transport_priority`) [แก้ไข 2026-11-24 ตามภาค 4] ต้องจัดลำดับนอก middleware เช่น `tc`/nftables หรือ `taprio`/`mqprio` สำหรับ TSN | ระดับ priority ของ Zenoh + DSCP config |
 | Wi-Fi | ปัญหา multicast → แนะนำ DS / unicast | เหมาะกว่า |
 
 ภาพรวมเส้นทาง inter-host (DDS, default):
@@ -431,13 +538,13 @@ Reliability ของ RTPS อยู่ใน user space (HEARTBEAT / ACKNACK / 
 
 ## 7. ช่องว่างงานวิจัยและแนวทางพัฒนาต่อ (ข้อเสนอ ยังไม่ได้ตรวจว่ามีคนทำแล้วหรือไม่)
 
-หัวข้อวิจัยรวมไว้ที่เดียวใน[ภาค 2 §7](02_wire_format_and_kernel.md#7-ทิศทางวิจัยที่ตามมาโดยตรงจากหัวข้อ-16): R1–R9 (สมมติฐาน สิ่งที่วัด งานที่เกี่ยวข้อง threats to validity และแผนสู่ paper) และข้อเสนอ 7 ข้อจากภาคนี้ (`rosidl::Buffer` backend แบบ RDMA, kernel zero-copy, EventsCBGExecutor บน PREEMPT_RT, เปรียบเทียบ 4 RMW, Zenoh SHM, Content Filtered Topic, observability pipeline) ซึ่งจับคู่กับ R1–R9 แล้ว ข้อที่ไม่มีคู่เสนอเป็น R10–R13 ใน[ภาค 2 §7.4](02_wire_format_and_kernel.md#74-ข้อเสนอเพิ่มเติมจากภาค-1-นอก-r1r9)
+หัวข้อวิจัยรวมไว้ที่เดียวใน[ภาค 4 §7](04_wire_format_and_kernel.md#7-ทิศทางวิจัยที่ตามมาโดยตรงจากหัวข้อ-16): R1–R9 (สมมติฐาน สิ่งที่วัด งานที่เกี่ยวข้อง threats to validity และแผนสู่ paper) และข้อเสนอ 7 ข้อจากภาคนี้ (`rosidl::Buffer` backend แบบ RDMA, kernel zero-copy, EventsCBGExecutor บน PREEMPT_RT, เปรียบเทียบ 4 RMW, Zenoh SHM, Content Filtered Topic, observability pipeline) ซึ่งจับคู่กับ R1–R9 แล้ว ข้อที่ไม่มีคู่เสนอเป็น R10–R13 ใน[ภาค 4 §7.4](04_wire_format_and_kernel.md#74-ข้อเสนอเพิ่มเติมจากภาค-1-นอก-r1r9)
 
 ---
 
 ## 8. Template การทดลอง (methodology)
 
-template การทดลอง (ตัวแปรอิสระ/ตัวแปรตาม เครื่องมือ แนวปฏิบัติ เช่น ทำซ้ำ ≥30 รอบและรายงาน p99/p99.9 และตัวอย่างการสลับ RMW) ย้ายไปรวมกับระเบียบวิธีวัดใน[ภาค 2 §6.6](02_wire_format_and_kernel.md#66-template-การทดลอง-ตัวแปร-เครื่องมือ-และแนวปฏิบัติ) จุดวัดรายช่วงอยู่ใน[ภาค 2 §6.4](02_wire_format_and_kernel.md#64-แผนวัดให้ครบทุกช่วง) และการ sync นาฬิกาข้ามเครื่องใน[ภาค 2 §6.5](02_wire_format_and_kernel.md#65-ระเบียบวิธีวัด-clock-sync-และ-trace-จริงหนึ่ง-sample)
+template การทดลอง (ตัวแปรอิสระ/ตัวแปรตาม เครื่องมือ แนวปฏิบัติ เช่น ทำซ้ำ ≥30 รอบและรายงาน p99/p99.9 และตัวอย่างการสลับ RMW) ย้ายไปรวมกับระเบียบวิธีวัดใน[ภาค 4 §6.6](04_wire_format_and_kernel.md#66-template-การทดลอง-ตัวแปร-เครื่องมือ-และแนวปฏิบัติ) จุดวัดรายช่วงอยู่ใน[ภาค 4 §6.4](04_wire_format_and_kernel.md#64-แผนวัดให้ครบทุกช่วง) และการ sync นาฬิกาข้ามเครื่องใน[ภาค 4 §6.5](04_wire_format_and_kernel.md#65-ระเบียบวิธีวัด-clock-sync-และ-trace-จริงหนึ่ง-sample)
 
 ---
 
@@ -452,9 +559,10 @@ template การทดลอง (ตัวแปรอิสระ/ตัว�
 - eProsima announcement: https://discourse.openrobotics.org/t/ros-2-lyrical-luth-and-11-years-of-fast-dds-as-ros-2-default-middleware/55062
 - RMW feature freeze thread: https://discourse.openrobotics.org/t/upcomming-rmw-feature-freeze-april-6th-2026-ros-lyrical/53696
 
-source code (commit) ของ Fast DDS, rmw, Zenoh และ Linux kernel ที่ใช้ตรวจเชิงลึก: [ภาค 2 §9](02_wire_format_and_kernel.md#9-sources-ตรวจเมื่อ-2026-11-24)
+source code (commit) ของ Fast DDS, rmw, Zenoh และ Linux kernel ที่ใช้ตรวจเชิงลึก: [ภาค 4 §9](04_wire_format_and_kernel.md#9-sources-ตรวจเมื่อ-2026-11-24)
 
 มาตรฐาน/พื้นฐาน (ควรอ้างในงานวิจัย)
+- ROS 2 documentation (branch `lyrical`) สำหรับ[§0](#0-ภาพรวมทั้งระบบของ-ros-2): Concepts → About internal ROS 2 interfaces, About ROS 2 interfaces, About executors, About parameters, About launch, About tf2, About ROS 2 client libraries, About logging; design article "Managed nodes" (ยังไม่ได้ตรวจชื่อหน้าใน branch `lyrical`)
 - OMG DDS-RTPS (DDSI-RTPS) v2.5 Specification; OMG DDS v1.4; OMG DDS-Security v1.1
 - REP 2007 (Type Adaptation), REP 2009 (Type Negotiation)
 - Fast DDS documentation (Transports, Discovery Server, Data-sharing); Eclipse Cyclone DDS docs; Zenoh docs (zenoh.io)

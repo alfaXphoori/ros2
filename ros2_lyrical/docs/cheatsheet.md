@@ -21,17 +21,17 @@ PB = 7400, DG = 250, PG = 2, d0 = 0, d1 = 10, d2 = 1, d3 = 11 ([ภาค 1 §3.
 
 | ตัวแปร | ใช้ทำอะไร | ดู |
 |---|---|---|
-| `ROS_DOMAIN_ID` | เลือก domain (port ฐาน 7400 + 250·id) ภาค 3 §7.1.2 ใช้ 100–129 แยกแต่ละรอบ | [ภาค 4 §5.1](04_architectures.md#51-หุ่นยนต์หลายเครื่องคอมพิวเตอร์บน-lan-เดียว-a-ในภาพ) |
-| `RMW_IMPLEMENTATION` | `rmw_fastrtps_cpp` (default) \| `rmw_cyclonedds_cpp` \| `rmw_zenoh_cpp` \| `rmw_connextdds` | [ภาค 4 §1](04_architectures.md#1-rmw-เป็น-plugin-middleware-4-ตัวหลัง-c-abi-เดียวกัน) |
-| `ROS_AUTOMATIC_DISCOVERY_RANGE` / `ROS_STATIC_PEERS` | ขอบเขต discovery (`SUBNET`/`LOCALHOST`/`OFF`/`SYSTEM_DEFAULT`) / peer แบบ unicast คั่นด้วย `;` | [ภาค 4 §2.1](04_architectures.md#2-discovery-architecture) |
-| `ROS_DISCOVERY_SERVER` | ที่อยู่ Discovery Server `ip:port;…` (CLI ต้อง `ROS_SUPER_CLIENT=TRUE` [K]) | [ภาค 4 §2.2](04_architectures.md#22-fast-dds-discovery-server-k) |
+| `ROS_DOMAIN_ID` | เลือก domain (port ฐาน 7400 + 250·id) ภาค 3 §7.1.2 ใช้ 100–129 แยกแต่ละรอบ | [ภาค 2 §5.1](02_architectures.md#51-หุ่นยนต์หลายเครื่องคอมพิวเตอร์บน-lan-เดียว-a-ในภาพ) |
+| `RMW_IMPLEMENTATION` | `rmw_fastrtps_cpp` (default) \| `rmw_cyclonedds_cpp` \| `rmw_zenoh_cpp` \| `rmw_connextdds` | [ภาค 2 §1](02_architectures.md#1-rmw-เป็น-plugin-middleware-4-ตัวหลัง-c-abi-เดียวกัน) |
+| `ROS_AUTOMATIC_DISCOVERY_RANGE` / `ROS_STATIC_PEERS` | ขอบเขต discovery (`SUBNET`/`LOCALHOST`/`OFF`/`SYSTEM_DEFAULT`) / peer แบบ unicast คั่นด้วย `;` | [ภาค 2 §2.1](02_architectures.md#21-simple-discovery-dds-default-k) |
+| `ROS_DISCOVERY_SERVER` | ที่อยู่ Discovery Server `ip:port;…` (CLI ต้อง `ROS_SUPER_CLIENT=TRUE` [K]) | [ภาค 2 §2.2](02_architectures.md#22-fast-dds-discovery-server-k) |
 | `FASTDDS_DEFAULT_PROFILES_FILE` (`FASTRTPS_DEFAULT_PROFILES_FILE` ชื่อเดิม) | XML profile ของ Fast DDS เช่น `bigbuf.xml`, `listenSocketBufferSize` | [ภาค 3 §4.2.3–§4.2.4](03_wire_experiments.md#424-การทดลองที่-7-การออกแบบใหม่-sweep-so_rcvbuf-ของผู้รับอย่างเดียว) |
 | `FASTDDS_BUILTIN_TRANSPORTS` | `DEFAULT`, `UDPv4` (ปิด SHM), `SHM`, `LARGE_DATA` | [ภาค 1 §3.1](01_network_stack_deep_dive.md#31-rmw_fastrtps_cpp--fast-dds-36x-default-v-เวอร์ชัน--k-รายละเอียด-protocol) |
-| `RMW_FASTRTPS_USE_QOS_FROM_XML` | ให้ rmw ใช้ QoS จาก XML (จำเป็นสำหรับ data-sharing) | [ภาค 2 §3.5](02_wire_format_and_kernel.md#35-data-sharing-delivery) |
+| `RMW_FASTRTPS_USE_QOS_FROM_XML` | ให้ rmw ใช้ QoS จาก XML (จำเป็นสำหรับ data-sharing) | [ภาค 4 §3.5](04_wire_format_and_kernel.md#35-data-sharing-delivery) |
 | `CYCLONEDDS_URI` | XML config ของ Cyclone (`SocketReceiveBufferSize`, `MaxMessageSize`) ดูภาค 3 §4.4.1 และ §4.4.6 | [ภาค 1 §3.2](01_network_stack_deep_dive.md#32-rmw_cyclonedds_cpp--cyclone-dds-110x-v-เวอร์ชัน--k-รายละเอียด) |
 | `ZENOH_ROUTER_CONFIG_URI` / `ZENOH_SESSION_CONFIG_URI` / `ZENOH_CONFIG_OVERRIDE` / `ZENOH_ROUTER_CHECK_ATTEMPTS` | config ของ router/session, override `key/path=value;…`, การรอ router | [ภาค 1 §3.3](01_network_stack_deep_dive.md#33-rmw_zenoh_cpp-tier-1-v-จาก-readmeconfig-branch-lyrical) |
-| `ROS_SECURITY_KEYSTORE` / `_ENABLE` / `_STRATEGY` / `_ENCLAVE_OVERRIDE` | SROS2 (`Enforce` = ปฏิเสธเมื่อไม่มี credential) ดูภาค 3 §2.4 | [ภาค 4 §6.1](04_architectures.md#61-sros2-dds-security-k-omg-dds-security-v11--เอกสาร-sros2) |
-| `TRACETOOLS_RUNTIME_DISABLE` | ปิด ros2_tracing ตอน runtime (`=1`) | [ภาค 1 §0](01_network_stack_deep_dive.md#0-ข้อเท็จจริงหลักของ-lyrical-ที่เกี่ยวกับ-network-v) |
+| `ROS_SECURITY_KEYSTORE` / `_ENABLE` / `_STRATEGY` / `_ENCLAVE_OVERRIDE` | SROS2 (`Enforce` = ปฏิเสธเมื่อไม่มี credential) ดูภาค 3 §2.4 | [ภาค 2 §6.1](02_architectures.md#61-sros2-dds-security-k-omg-dds-security-v11--เอกสาร-sros2) |
+| `TRACETOOLS_RUNTIME_DISABLE` | ปิด ros2_tracing ตอน runtime (`=1`) | [ภาค 1 §0.5](01_network_stack_deep_dive.md#05-ข้อเท็จจริงหลักของ-lyrical-ที่เกี่ยวกับ-network-v) |
 
 ## sysctl ที่เกี่ยวข้อง (อ่านอย่างเดียว ไม่ได้แก้ในการทดลอง)
 
@@ -39,10 +39,10 @@ PB = 7400, DG = 250, PG = 2, d0 = 0, d1 = 10, d2 = 1, d3 = 11 ([ภาค 1 §3.
 |---|---|---|---|
 | `net.core.rmem_default` / `wmem_default` | 212 992 / 212 992 | `SO_RCVBUF`/`SO_SNDBUF` เมื่อไม่ตั้ง (ไม่คูณ 2) | [ภาค 3 §1.2](03_wire_experiments.md#12-สภาพแวดล้อมการทดลอง) |
 | `net.core.rmem_max` / `wmem_max` | 4 194 304 / 4 194 304 | เพดาน `setsockopt`: ได้ 2 × min(ขอ, max) ไม่ใช่ค่าต่อ netns ใน container | [ภาค 3 §4.2.5](03_wire_experiments.md#425-ตรวจตัวแปร-ค่าที่-kernel-ใช้จริงและสิ่งที่ไม่เปลี่ยน-v) |
-| `net.ipv4.ipfrag_time` | 30 s | fragment ที่ค้างถูกทิ้งเมื่อครบ | [ภาค 2 §2.5](02_wire_format_and_kernel.md#25-ถ้า-ip-fragment-หายหนึ่งชิ้น) |
-| `net.ipv4.ipfrag_high_thresh` / `ipfrag_max_dist` | 4 MiB (≈ 32 datagram 64K ค้างพร้อมกัน, คำนวณ) / 64 | เพดานหน่วยความจำ reassembly | [ภาค 2 §2.5](02_wire_format_and_kernel.md#25-ถ้า-ip-fragment-หายหนึ่งชิ้น) |
-| `net.core.netdev_budget` / `netdev_budget_usecs` / `dev_weight` | 300 / 2000 / 64 | budget ของ NET_RX softirq ต่อรอบ | [ภาค 2 §5.4](02_wire_format_and_kernel.md#54-softirq-budget-และ-ksoftirqd) |
-| `net.core.busy_read` / `busy_poll` | 0 / 0 (ปิด) | busy polling ของ socket (R7, ยังไม่ได้ทดลอง) | [ภาค 2 §5.6](02_wire_format_and_kernel.md#56-busy-polling) |
+| `net.ipv4.ipfrag_time` | 30 s | fragment ที่ค้างถูกทิ้งเมื่อครบ | [ภาค 4 §2.5](04_wire_format_and_kernel.md#25-ถ้า-ip-fragment-หายหนึ่งชิ้น) |
+| `net.ipv4.ipfrag_high_thresh` / `ipfrag_max_dist` | 4 MiB (≈ 32 datagram 64K ค้างพร้อมกัน, คำนวณ) / 64 | เพดานหน่วยความจำ reassembly | [ภาค 4 §2.5](04_wire_format_and_kernel.md#25-ถ้า-ip-fragment-หายหนึ่งชิ้น) |
+| `net.core.netdev_budget` / `netdev_budget_usecs` / `dev_weight` | 300 / 2000 / 64 | budget ของ NET_RX softirq ต่อรอบ | [ภาค 4 §5.4](04_wire_format_and_kernel.md#54-softirq-budget-และ-ksoftirqd) |
+| `net.core.busy_read` / `busy_poll` | 0 / 0 (ปิด) | busy polling ของ socket (R7, ยังไม่ได้ทดลอง) | [ภาค 4 §5.6](04_wire_format_and_kernel.md#56-busy-polling) |
 | `net.core.netdev_max_backlog`, `net.ipv4.udp_mem` | ไม่ได้บันทึกค่า | อยู่ในรายการที่ต้องบันทึกของ protocol 2 เครื่อง | [ภาค 3 §8.2](03_wire_experiments.md#82-protocol-สำหรับ-2-เครื่องจริง-ยังไม่ได้รัน) |
 
 ค่าที่แนะนำทั่วไป (`ipfrag_time=3`, `rmem_max` ใหญ่) อยู่ใน[ภาค 1 §5.3](01_network_stack_deep_dive.md#53-คอขวดคลาสสิกของ-ros-2-ในระดับ-kernel) และผลวัดของการปรับค่าดูภาค 3 §4.4
@@ -81,8 +81,8 @@ ros2 doctor --report                             # สภาพแวดล้�
 | sample เดียวกันผ่าน Zenoh/TCP | 161 B (TCP 32, Zenoh 95, prefix `5d 00`, attachment 33 B) | [ภาค 3 §2.3](03_wire_experiments.md#23-zenoh-sample-เดียวกันผ่าน-rmw_zenoh_cpp-การทดลองที่-3) |
 | chatter เทียบ traffic ทั้งหมด 14 s แรก | 3.3% (9 × 198 B จาก 53 434 B) | [ภาค 3 §2.1](03_wire_experiments.md#21-fast-dds-ค่าเริ่มต้น-หนึ่ง-sample-ของ-talker-การทดลองที่-1) |
 | SPDP `DATA(p)` | 610 B, ทุก 3 s หลัง 6 ครั้งแรกห่าง 100 ms | [ภาค 3 §2.1](03_wire_experiments.md#21-fast-dds-ค่าเริ่มต้น-หนึ่ง-sample-ของ-talker-การทดลองที่-1) |
-| ภาพ 640×480 rgb8 | `sampleSize` 921 648 B, `fragmentSize` 65 324 B, 15 DATA_FRAG, 45 IP fragment ต่อ datagram (UDP 65 476 B), 635 frame | [ภาค 3 §4.1](03_wire_experiments.md#41-ภาพ-640480-rgb8-แบบ-reliable-การทดลองที่-2), [ภาค 2 §2.4](02_wire_format_and_kernel.md#24-ตัวอย่างคำนวณ-sensor_msgsimage-640480-rgb8) |
-| ภาพหนึ่งภาพบน 1 GbE (คำนวณ) | 7.68 ms; ที่ 30 fps = 230 Mb/s | [ภาค 2 §2.4](02_wire_format_and_kernel.md#24-ตัวอย่างคำนวณ-sensor_msgsimage-640480-rgb8), [ภาค 3 §4.3.1](03_wire_experiments.md#431-ทำไมต้องจำกัดอัตรา) |
+| ภาพ 640×480 rgb8 | `sampleSize` 921 648 B, `fragmentSize` 65 324 B, 15 DATA_FRAG, 45 IP fragment ต่อ datagram (UDP 65 476 B), 635 frame | [ภาค 3 §4.1](03_wire_experiments.md#41-ภาพ-640480-rgb8-แบบ-reliable-การทดลองที่-2), [ภาค 4 §2.4](04_wire_format_and_kernel.md#24-ตัวอย่างคำนวณ-sensor_msgsimage-640480-rgb8) |
+| ภาพหนึ่งภาพบน 1 GbE (คำนวณ) | 7.68 ms; ที่ 30 fps = 230 Mb/s | [ภาค 4 §2.4](04_wire_format_and_kernel.md#24-ตัวอย่างคำนวณ-sensor_msgsimage-640480-rgb8), [ภาค 3 §4.3.1](03_wire_experiments.md#431-ทำไมต้องจำกัดอัตรา) |
 | `SO_RCVBUF` จริง | 2 × min(ขอ, `rmem_max`); default 212 992 ไม่คูณ 2 | [ภาค 3 §4.2.5](03_wire_experiments.md#425-ตรวจตัวแปร-ค่าที่-kernel-ใช้จริงและสิ่งที่ไม่เปลี่ยน-v) |
 | BEST_EFFORT ที่ buffer default บน veth | 13/20 (`RcvbufErrors` 45) เมื่อ 2026-11-24; 19/20 ทุก run เมื่อ 2026-11-27 | [ภาค 3 §4.2.1](03_wire_experiments.md#421-การทดลองที่-56-ค่าเริ่มต้นเทียบกับ-bigbufxml-2026-11-24), [ภาค 3 §4.2.6](03_wire_experiments.md#426-ผล-best_effort-20-ภาพต่อ-run-v) |
 | จุดที่ภาพเลิกหาย (veth) | `SO_RCVBUF` 425 984 ยังหาย, 1 048 576 ไม่หาย | [ภาค 3 §4.2.8](03_wire_experiments.md#428-เทียบกับข้อสรุปเดิม) |
@@ -92,5 +92,5 @@ ros2 doctor --report                             # สภาพแวดล้�
 | wifi จำลอง | BE หาย 13–15%; REL ได้ครบแต่ DATA_FRAG 1 520.2 ต่อ run (≈ 5 เท่าของ 300) | [ภาค 3 §4.3.4](03_wire_experiments.md#434-ผล-v) |
 | latency ข้อความเล็ก (rclpy) | median 754 µs (veth), 753 (UDP loopback), 716 (SHM); `publish()` 155–207 µs | [ภาค 3 §7.1.3](03_wire_experiments.md#713-ผลหลัก) |
 | latency ภาพ (rclpy) | ข้าม container 7.76 ms (p99 8.28); SHM ในเครื่อง bimodal ~5 / ~15–16 ms | [ภาค 3 §7.1.3](03_wire_experiments.md#713-ผลหลัก) |
-| SHM ของ Fast DDS | segment 549 408 B ต่อ participant (512 KiB + header), port `fastdds_port<N>` | [ภาค 3 §5.1](03_wire_experiments.md#51-fast-dds-shm-ในเครื่องเดียวกัน-การทดลองที่-4), [ภาค 2 §3.4](02_wire_format_and_kernel.md#34-shm-transport-ในระดับ-os) |
-| ค่าเวลา reliable default | heartbeat 3 s, `heartbeat_response_delay` 5 ms, `nack_response_delay` 5 ms | [ภาค 2 §2.3](02_wire_format_and_kernel.md#23-ค่าเวลา-default-ของ-fast-dds-36x) |
+| SHM ของ Fast DDS | segment 549 408 B ต่อ participant (512 KiB + header), port `fastdds_port<N>` | [ภาค 3 §5.1](03_wire_experiments.md#51-fast-dds-shm-ในเครื่องเดียวกัน-การทดลองที่-4), [ภาค 4 §3.4](04_wire_format_and_kernel.md#34-shm-transport-ในระดับ-os) |
+| ค่าเวลา reliable default | heartbeat 3 s, `heartbeat_response_delay` 5 ms, `nack_response_delay` 5 ms | [ภาค 4 §2.3](04_wire_format_and_kernel.md#23-ค่าเวลา-default-ของ-fast-dds-36x) |

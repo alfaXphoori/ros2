@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Latency publisher for docs/03 section 10 (application-level end-to-end latency, rclpy).
+"""Latency publisher for docs/03 section 7.1 (application-level end-to-end latency, rclpy).
 
 Each message carries its sequence number and t_pub = clock_gettime_ns(CLOCK) taken
 immediately before publish().  The subscriber (lat_sub.py) takes t_recv as the first
@@ -97,7 +97,7 @@ def main():
     if a.reliability == 'reliable':
         acked = pub.wait_for_all_acked(Duration(seconds=a.ack_timeout))
     # wait_for_all_acked() covers only the main writer; in Lyrical the image payload
-    # travels on the separate <topic>/_buf_cpu writer (docs/03 section 3), so linger.
+    # travels on the separate <topic>/_buf_cpu writer (docs/03 section 4.1), so linger.
     t_end = time.monotonic() + a.linger
     while time.monotonic() < t_end:
         rclpy.spin_once(node, timeout_sec=0.05)

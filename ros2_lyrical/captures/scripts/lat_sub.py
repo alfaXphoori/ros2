@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Latency subscriber for docs/03 section 10 (pairs with lat_pub.py).
+"""Latency subscriber for docs/03 section 7.1 (pairs with lat_pub.py).
 
 t_recv = clock_gettime_ns(CLOCK) is the FIRST statement of the subscription callback;
 the message is parsed afterwards.  Samples are kept in memory and written once at exit:

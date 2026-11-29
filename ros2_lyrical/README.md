@@ -6,24 +6,24 @@
 
 ## ลำดับการอ่าน
 
-หมายเลขภาคคือลำดับที่เขียน ไม่ใช่ลำดับที่อ่านง่ายที่สุด ภาค 2 ลึกที่สุดจึงควรอ่านท้ายสุด ลำดับที่แนะนำคือ
+หมายเลขภาคตรงกับลำดับการอ่าน (ภาค 1 → 4) โดยแทรกหน้า interactive ไว้ระหว่างทางตามตารางนี้
 
 | ขั้น | อ่าน / เปิด | ได้อะไร | เวลาโดยประมาณ |
 |---|---|---|---|
-| 1 | [ภาค 4 §0](docs/04_architectures.md#0-ภาพรวมทั้งระบบของ-ros-2) แล้วหน้า [Data Paths](https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/data-paths.html) | ภาพรวมทั้งระบบ: ชั้นของ ROS 2, แนวคิดของ graph (node, topic, service, action, parameter, executor ฯลฯ) อยู่ชั้นไหน, แผนที่ไปยังหัวข้อและการทดลอง และการเรียก `publish()` หนึ่งครั้งที่ไล่ข้ามชั้น จากนั้นเห็นว่าข้อมูลวิ่งได้กี่ทาง ผ่านชั้นไหน และ copy กี่ครั้ง | 25 นาที |
-| 2 | [ภาค 1](docs/01_network_stack_deep_dive.md) §0–§4 | รู้จักแต่ละชั้น: rclcpp → rmw → middleware → syscall และ RMW ทั้ง 4 ตัว | 30 นาที |
+| 1 | [ภาค 1 §0](docs/01_network_stack_deep_dive.md#0-ภาพรวมทั้งระบบของ-ros-2) แล้วหน้า [Data Paths](https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/data-paths.html) | ภาพรวมทั้งระบบ: ชั้นของ ROS 2, แนวคิดของ graph (node, topic, service, action, parameter, executor ฯลฯ) อยู่ชั้นไหน, แผนที่ไปยังหัวข้อและการทดลอง และการเรียก `publish()` หนึ่งครั้งที่ไล่ข้ามชั้น จากนั้นเห็นว่าข้อมูลวิ่งได้กี่ทาง ผ่านชั้นไหน และ copy กี่ครั้ง | 25 นาที |
+| 2 | [ภาค 1](docs/01_network_stack_deep_dive.md) §1–§4 | รู้จักแต่ละชั้น: rclcpp → rmw → middleware → syscall และ RMW ทั้ง 4 ตัว | 30 นาที |
 | 3 | [Packet Lab](https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/lyrical-packet-lab.html) บทที่ 1–16 | ดูสิ่งที่อ่านในขั้น 2 เป็นภาพ 3D ทีละบท | 30 นาที |
 | 4 | [ภาค 1](docs/01_network_stack_deep_dive.md) §5–§6 | packet ระดับ byte และเส้นทางใน Linux kernel ทีละฟังก์ชัน | 30 นาที |
-| 5 | [ภาค 4](docs/04_architectures.md) §1–§8 | มองระดับระบบ: discovery, data path ในเครื่อง, deployment, security | 30 นาที |
+| 5 | [ภาค 2](docs/02_architectures.md) §1–§8 | มองระดับระบบ: discovery, data path ในเครื่อง, deployment, security | 30 นาที |
 | 6 | [ภาค 3](docs/03_wire_experiments.md) (เริ่มจากตารางสรุปผลใน[§1.1](docs/03_wire_experiments.md#11-สรุปผลสำคัญของการทดลองที่-117)) แล้วดู Packet Lab บทที่ 17–20 | ผลการทดลองจริง เทียบกับที่อ่านมาในขั้น 2–5 | 30 นาที |
-| 7 | [ภาค 2](docs/02_wire_format_and_kernel.md) §1–§6 | รายละเอียดเชิงลึก: wire format, reliability, Fast DDS internals, `truesize`, latency budget | 1–2 ชั่วโมง |
-| 8 | [ภาค 2 §7](docs/02_wire_format_and_kernel.md#7-ทิศทางวิจัยที่ตามมาโดยตรงจากหัวข้อ-16) และ [ภาค 2 §6.4–§6.6](docs/02_wire_format_and_kernel.md#64-แผนวัดให้ครบทุกช่วง) | หัวข้อวิจัย R1–R13 และระเบียบวิธีวัด (template การทดลอง) | 30 นาที |
+| 7 | [ภาค 4](docs/04_wire_format_and_kernel.md) §1–§6 | รายละเอียดเชิงลึก: wire format, reliability, Fast DDS internals, `truesize`, latency budget | 1–2 ชั่วโมง |
+| 8 | [ภาค 4 §7](docs/04_wire_format_and_kernel.md#7-ทิศทางวิจัยที่ตามมาโดยตรงจากหัวข้อ-16) และ [ภาค 4 §6.4–§6.6](docs/04_wire_format_and_kernel.md#64-แผนวัดให้ครบทุกช่วง) | หัวข้อวิจัย R1–R13 และระเบียบวิธีวัด (template การทดลอง) | 30 นาที |
 
 ทางลัดตามเป้าหมาย
 
 - **อยากเห็นภาพรวมเร็ว ๆ**: ขั้น 1 → 3 → 6
-- **จะตั้งค่าระบบจริง**: ขั้น 1 → 2 → 5 (ดูตารางเลือกสถาปัตยกรรมในภาค 4 §8) → 6
-- **จะหาหัวข้อวิจัย**: ขั้น 1 → 6 → 8 แล้วย้อนอ่านหัวข้อในภาค 2 ที่ R แต่ละข้ออ้างถึง
+- **จะตั้งค่าระบบจริง**: ขั้น 1 → 2 → 5 (ดูตารางเลือกสถาปัตยกรรมในภาค 2 §8) → 6
+- **จะหาหัวข้อวิจัย**: ขั้น 1 → 6 → 8 แล้วย้อนอ่านหัวข้อในภาค 4 ที่ R แต่ละข้ออ้างถึง
 - **จะทำการทดลองซ้ำ**: ขั้น 6 แล้วไปที่หัวข้อ “ทำซ้ำและตรวจผล” ด้านล่าง คำสั่งเต็มของทุกชุดอยู่ในภาคผนวก[ภาค 3 §9](docs/03_wire_experiments.md#9-ภาคผนวก-วิธีทำซ้ำทุกการทดลอง)
 - **ใช้สอนหรือทบทวนตัวเอง**: ต้นแต่ละภาคมีวัตถุประสงค์การเรียนรู้และพื้นฐานที่ควรมี ทำ[แบบฝึกหัด](docs/exercises.md)ของภาคนั้นหลังอ่านจบ (เฉลยใน [answers.md](docs/answers.md)) และเปิด[อภิธานศัพท์](docs/glossary.md)กับ[สรุปย่อหนึ่งหน้า](docs/cheatsheet.md)ไว้ข้างกันระหว่างอ่าน
 
@@ -33,10 +33,10 @@
 
 | ภาค | ไฟล์ | เนื้อหา |
 |---|---|---|
-| 1 | [docs/01_network_stack_deep_dive.md](docs/01_network_stack_deep_dive.md) | ภาพรวม stack, เทียบกับ OSI, RMW ทั้ง 4 ตัว, discovery, transport, packet anatomy และเส้นทางใน kernel ขา TX/RX |
-| 2 | [docs/02_wire_format_and_kernel.md](docs/02_wire_format_and_kernel.md) | RTPS ระดับ byte, DATA_FRAG/NACK_FRAG, Zenoh framing, การคิด `truesize` ของ SO_RCVBUF, latency budget, ระเบียบวิธีวัด และหัวข้อวิจัย R1–R13 |
+| 1 | [docs/01_network_stack_deep_dive.md](docs/01_network_stack_deep_dive.md) | ภาพรวมทั้งระบบของ ROS 2 (§0: ชั้น, แนวคิดของ graph, แผนที่แนวคิด → หัวข้อ → ผลวัด, ไล่ `publish()` หนึ่งครั้ง), ภาพรวม stack, เทียบกับ OSI, RMW ทั้ง 4 ตัว, discovery, transport, packet anatomy และเส้นทางใน kernel ขา TX/RX |
+| 2 | [docs/02_architectures.md](docs/02_architectures.md) | rmw plugin และ internals ของ middleware 4 ตัว, discovery 3 แบบ, topic/service/action บน DDS และ Zenoh, data path ในเครื่องเดียวกัน 6 ทาง, deployment (LAN, fleet, cloud, micro-ROS), security และตารางเลือกสถาปัตยกรรม |
 | 3 | [docs/03_wire_experiments.md](docs/03_wire_experiments.md) | การทดลอง 17 ชุดใน Docker พร้อม pcap เทียบคำทำนายกับสิ่งที่เกิดบนสายจริง จัดตามหัวข้อ: สรุปผลสำคัญและสภาพแวดล้อม, หนึ่ง sample บนสายผ่าน Fast DDS, Cyclone DDS, Zenoh และ SROS2 (ชุดที่ 1, 10, 3, 15), QoS บนสาย (16), message ใหญ่และ reliability: fragment, receive buffer, tc shaping, DDS tuning, ภาพผ่าน Zenoh (2, 5–7, 9, 13, 12), SHM ในเครื่องและข้าม container (4, 14), Zenoh router ล้ม (11), latency และ trace หนึ่ง sample (8, 17), ข้อจำกัดและ protocol สำหรับ 2 เครื่องจริง และภาคผนวกวิธีทำซ้ำ (ภาค 3 §9) |
-| 4 | [docs/04_architectures.md](docs/04_architectures.md) | ภาพรวมทั้งระบบของ ROS 2 (§0: ชั้น, แนวคิดของ graph, แผนที่แนวคิด → หัวข้อ → ผลวัด, ไล่ `publish()` หนึ่งครั้ง), rmw plugin และ internals ของ middleware 4 ตัว, discovery 3 แบบ, topic/service/action บน DDS และ Zenoh, data path ในเครื่องเดียวกัน 6 ทาง, deployment (LAN, fleet, cloud, micro-ROS), security และตารางเลือกสถาปัตยกรรม |
+| 4 | [docs/04_wire_format_and_kernel.md](docs/04_wire_format_and_kernel.md) | RTPS ระดับ byte, DATA_FRAG/NACK_FRAG, Zenoh framing, การคิด `truesize` ของ SO_RCVBUF, latency budget, ระเบียบวิธีวัด และหัวข้อวิจัย R1–R13 |
 | แบบฝึกหัด | [docs/exercises.md](docs/exercises.md) | แบบฝึกหัด 19 ข้อ แยกตามภาค 1–4 (ง่าย → ยาก) ทุกข้อตอบได้จาก pcap, CSV และสคริปต์ใน repo |
 | เฉลย | [docs/answers.md](docs/answers.md) | คำสั่งที่รันจริง ผลที่ได้ และคำอธิบายพร้อมลิงก์ไปยังหัวข้อในเอกสาร |
 | อภิธานศัพท์ | [docs/glossary.md](docs/glossary.md) | คำศัพท์ที่ใช้ในเอกสาร ทั้งแนวคิดของ ROS 2 (node, executor, action ฯลฯ) และ network stack (RTPS, SPDP, DATA_FRAG, `SO_RCVBUF`, `truesize`, Zenoh ฯลฯ) พร้อมหัวข้อที่อธิบาย |

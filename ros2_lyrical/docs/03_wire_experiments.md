@@ -1,21 +1,21 @@
 # ROS 2 Lyrical Luth: ผลการทดลองจริงบนสาย (packet capture)
 
-> **ลำดับการอ่าน:** ขั้นที่ 6 จาก 8 ([ดูทั้งหมด](../README.md#ลำดับการอ่าน)) · ก่อนหน้า: [ภาค 4](04_architectures.md) · ถัดไป: [ภาค 2 เชิงลึก](02_wire_format_and_kernel.md)
+> **ลำดับการอ่าน:** ขั้นที่ 6 จาก 8 ([ดูทั้งหมด](../README.md#ลำดับการอ่าน)) · ก่อนหน้า: [ภาค 2](02_architectures.md) · ถัดไป: [ภาค 4 เชิงลึก](04_wire_format_and_kernel.md)
 
-> ภาค 3 ของชุดเอกสาร network stack · ภาค 1: [Deep Dive](01_network_stack_deep_dive.md) · ภาค 2: [Wire format & kernel accounting](02_wire_format_and_kernel.md)
+> ภาค 3 ของชุดเอกสาร network stack · ภาค 1: [Deep Dive](01_network_stack_deep_dive.md) · ภาค 2: [สถาปัตยกรรม](02_architectures.md) · ภาค 4: [Wire format & kernel accounting](04_wire_format_and_kernel.md)
 > ดูแบบ 3D: [Lyrical Packet Lab บทที่ 17–20](https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/lyrical-packet-lab.html#lesson-17) (packet วิ่งตามจำนวนจริงจาก pcap)
 > ทดลองเมื่อ 2026-11-24 (รันซ้ำด้วย script ฉบับปรับปรุงเมื่อ 2026-11-27 ดู §4.2 และ §9) · ไฟล์ pcap ทั้งหมดอยู่ใน [`captures/`](../captures/) · ทำซ้ำได้ด้วย [`captures/scripts/run_experiments.sh`](../captures/scripts/run_experiments.sh)
 
-เอกสารภาค 1 และภาค 2 สร้างจากการอ่าน source code ภาคนี้คือการ**รันของจริงแล้ว capture packet** เพื่อตรวจว่าที่วิเคราะห์ไว้ตรงกับสิ่งที่เกิดบนสายหรือไม่ ทุกตัวเลขในเอกสารนี้มาจาก pcap หรือจากตัวนับของ kernel (`/proc/net/snmp`) ในการรันจริง การทดลองชุดเต็มรันซ้ำ 2 รอบเมื่อ 2026-11-24 ได้ผลตรงกัน ส่วนการรันซ้ำอีก 2 รอบเมื่อ 2026-11-27 ได้ผลเชิงโครงสร้างเหมือนเดิม (เช่น frame แรกของ `"Hello World: 1"` ยังเป็น frame 95 ยาว 198 B) แต่ตัวเลขที่ขึ้นกับการสูญหาย (การทดลองที่ 2 และ 5) ต่างไปจากเดิม ดู §4.1 และ §4.2
+เอกสารภาค 1 และภาค 4 สร้างจากการอ่าน source code ภาคนี้คือการ**รันของจริงแล้ว capture packet** เพื่อตรวจว่าที่วิเคราะห์ไว้ตรงกับสิ่งที่เกิดบนสายหรือไม่ ทุกตัวเลขในเอกสารนี้มาจาก pcap หรือจากตัวนับของ kernel (`/proc/net/snmp`) ในการรันจริง การทดลองชุดเต็มรันซ้ำ 2 รอบเมื่อ 2026-11-24 ได้ผลตรงกัน ส่วนการรันซ้ำอีก 2 รอบเมื่อ 2026-11-27 ได้ผลเชิงโครงสร้างเหมือนเดิม (เช่น frame แรกของ `"Hello World: 1"` ยังเป็น frame 95 ยาว 198 B) แต่ตัวเลขที่ขึ้นกับการสูญหาย (การทดลองที่ 2 และ 5) ต่างไปจากเดิม ดู §4.1 และ §4.2
 
 **วัตถุประสงค์การเรียนรู้** อ่านภาคนี้จบแล้วควรทำได้ดังนี้
 1. ตรวจตัวเลขของการทดลองที่ 1–6 จาก pcap ใน `captures/` ด้วย `tools/rtps_peek.py` หรือ tshark (§2.1, §2.3, §4.1, §4.2, §5.1, §9.2)
-2. เปรียบเทียบคำทำนายของภาค 1–2 กับสิ่งที่เห็นบนสาย และระบุข้อที่ต้องแก้ (§2.1, §4.1, §8.4)
+2. เปรียบเทียบคำทำนายของภาค 1 และภาค 4 กับสิ่งที่เห็นบนสาย และระบุข้อที่ต้องแก้ (หัวข้อ 2.1, 4.1 และ 8.4 ของภาคนี้)
 3. ระบุชั้นที่ภาพหาย (สาย, IP reassembly หรือ socket) โดยใช้ capture ร่วมกับตัวนับ `/proc/net/snmp` (§4.2.1, §4.2.6)
 4. อ่านไฟล์ผลใน `captures/results/` (rcvbuf sweep, latency, shaping) แล้วสรุปผลพร้อมขอบเขตของข้อสรุป (§4.2, §4.3, §7.1)
 5. อธิบาย threats to validity ของการทดลองบน `veth` และออกแบบการทดลองซ้ำบน hardware จริง (§8)
 
-**พื้นฐานที่ควรมี** ภาค 1 §3–§5 และภาค 4 · Docker ระดับรัน container · tcpdump/Wireshark · สถิติพื้นฐาน (median, percentile, confidence interval)
+**พื้นฐานที่ควรมี** ภาค 1 §3–§5 และภาค 2 · Docker ระดับรัน container · tcpdump/Wireshark · สถิติพื้นฐาน (median, percentile, confidence interval)
 
 แบบฝึกหัด: [exercises.md ภาค 3](exercises.md#ภาค-3) · คำศัพท์: [glossary.md](glossary.md) · สรุปย่อหนึ่งหน้า: [cheatsheet.md](cheatsheet.md)
 
@@ -59,7 +59,7 @@
 | 16 | QoS บนสาย 11 case (durability, history, liveliness, deadline/lifespan, QoS ไม่เข้ากัน, loss) | history ของ writer กำหนดสิ่งที่คนมาทีหลังได้; RELIABLE + KEEP_LAST 1 ใต้ loss 20% ได้ 38/50 โดยไม่ขอซ้ำ; ไม่พบ GAP ใน capture ใดเลย | `exp16_qos_*.pcap`, [`qos_summary.csv`](../captures/results/qos_summary.csv) | [§3](#3-qos-บนสาย-การทดลองที่-16) |
 | 17 | trace หนึ่ง sample ข้ามชั้น (LTTng-UST + tcpdump) | `rclcpp_publish` → `callback_start` median 404.3 µs; กว่า 90% อยู่ในสองช่วงที่ต้องใช้ kernel tracing จึงจะแยกได้ | [`trace_one_sample.csv`](../captures/results/trace_one_sample.csv) | [§7.2](#72-trace-หนึ่ง-sample-ข้ามชั้น-การทดลองที่-17) |
 
-ประเด็นที่ผลการทดลองยังขัดหรือยังไม่ได้เพิ่มในเอกสารภาค 1–2 รวมไว้ที่[§8.4](#84-ประเด็นที่ยังเปิดอยู่-ผลที่เอกสารภาค-12-ยังไม่ได้ระบุ)
+[§8.4](#84-ประเด็นที่ยังเปิดอยู่-ผลที่เอกสารภาค-1-และภาค-4-ยังไม่ได้ระบุ) รวมประเด็นที่ผลการทดลองยังขัดหรือยังไม่ได้เพิ่มในเอกสารภาค 1 และภาค 4 ไว้
 
 ### 1.2 สภาพแวดล้อมการทดลอง
 
@@ -107,14 +107,14 @@ frame 95 ใน `exp1_fastdds_default.pcap` คือ `"Hello World: 1"` ตั�
 00c0  00 00 00 00 00 00
 ```
 
-**ตรวจคำทำนายจากภาค 1 และภาค 2 กับของจริง**
+**ตรวจคำทำนายจากภาค 1 และภาค 4 กับของจริง**
 
 | ประเด็น | คำทำนาย | ผลจริง | สรุป |
 |---|---|---|---|
-| ขนาด frame | ภาค 1: 122 B (แบบน้อยที่สุด) · ภาค 2: 138–198 B | **198 B** | ตรงกับขอบบนของภาค 2 |
-| RTPS version | ภาค 2: 2.2 (CMake default) · ตรวจเพิ่ม: 2.3 เพราะ `.deb` ใช้ `-DSECURITY=ON` | **2.3** | ยืนยันว่า `.deb` build ด้วย SECURITY=ON |
-| INFO_DST | ภาค 2: 16 B | 16 B (`0e 01 0c 00` + guidPrefix 12 B) | ตรง |
-| Statistics submessage | ภาค 2: `0x80` ยาว 60 B ทุก message | `80 01 38 00` + 56 B มีทุก RTPS message ในไฟล์ | ตรง |
+| ขนาด frame | ภาค 1: 122 B (แบบน้อยที่สุด) · ภาค 4: 138–198 B | **198 B** | ตรงกับขอบบนของภาค 4 |
+| RTPS version | ภาค 4: 2.2 (CMake default) · ตรวจเพิ่ม: 2.3 เพราะ `.deb` ใช้ `-DSECURITY=ON` | **2.3** | ยืนยันว่า `.deb` build ด้วย SECURITY=ON |
+| INFO_DST | ภาค 4: 16 B | 16 B (`0e 01 0c 00` + guidPrefix 12 B) | ตรง |
+| Statistics submessage | ภาค 4: `0x80` ยาว 60 B ทุก message | `80 01 38 00` + 56 B มีทุก RTPS message ในไฟล์ | ตรง |
 | ลำดับ submessage | — | INFO_DST → INFO_TS → DATA → 0x80 | ได้ข้อมูลใหม่ |
 | readerId | ภาค 1 (สมมติ): `UNKNOWN` | **`00.00.13.04`** (ระบุ reader ปลายทาง) | ภาค 1 ผิด |
 | type ของ demo talker | ภาค 1: `std_msgs/String` | **`example_interfaces::msg::dds_::String_`** | ภาค 1 ผิด (demo ใน Lyrical ใช้ `example_interfaces`) |
@@ -136,8 +136,8 @@ frame 95 ใน `exp1_fastdds_default.pcap` คือ `"Hello World: 1"` ตั�
 > **แก้ไข 2026-11-28:** ฉบับก่อนตั้งชื่อแถว "อื่นๆ" ว่า "รวม SEDP แบบ packed, GAP" ซึ่งผิดทั้งสองส่วน capture นี้ไม่มี GAP เลย (`rtps_peek.py sms captures/exp1_fastdds_default.pcap GAP` ไม่พบ และ `stats` ได้ GAP 0 ทุก writer) และ SEDP ที่ pack 3 ฉบับต่อ datagram (frame 62–65 และ 66–69, ถูก IP fragment) นับอยู่ในแถว SEDP แล้ว: แถว SEDP (21 frame, 16 166 B) เท่ากับ SEDP ที่ไม่ถูก fragment 19 frame บวก frame สุดท้ายของสอง datagram นั้น (frame 65 = 1 414 B, frame 69 = 1 078 B) 22 frame ของแถว "อื่นๆ" คือ DATA flags `0x03` ของ SEDP publications `00.00.03.c2` 11 frame, subscriptions `00.00.04.c2` 8 frame และ SPDP 3 frame ที่ส่งตอนปิด node ตารางนับเฉพาะ frame ที่ Wireshark ถอดเป็น RTPS จึงไม่รวม HEARTBEAT ของ writer `ros_discovery_info` ที่ส่งไป UDP port 7000 (13 frame × 154 B ดูข้อค้นพบเรื่อง port 7000 ด้านล่าง) [V: `rtps_peek.py` 2026-11-28]
 
 ข้อค้นพบจาก discovery
-- SPDP `DATA(p)` ของ listener ส่ง multicast 6 ครั้งห่างกัน 100 ms ตอนเริ่ม (frame 3–6, 9, 10; frame 7 และ 8 ไม่ใช่ SPDP) แล้วจึงเปลี่ยนเป็นคาบ 3 s (ครั้งถัดไปคือ frame 99) 6 ครั้ง = ประกาศทันที 1 ครั้งตอน enable participant + initial announcements `count` = 5 ตามภาค 2 §1.2 ฝั่ง talker ก็ส่ง 6 ครั้งเช่นกัน (multicast frame 12, 61, 85, 87, 90, 92) ตั้งแต่ครั้งที่ 2 มีสำเนา unicast ไปยัง listener ที่รู้จักแล้วคู่กันด้วย (frame 60, 84, 86, 89, 91) และมี unicast อีก 1 ฉบับ (frame 21) ส่งทันทีหลังได้รับ `DATA(p)` ของ listener (frame 15)
-- `DATA(p)` มี parameter ตามลำดับที่ภาค 2 ทำนายไว้ รวมถึง SHM locator **kind `0x13` (=19)** ซึ่ง Wireshark แสดงว่า "Unknown" และ `USER_DATA` = `enclave=/;\0`
+- SPDP `DATA(p)` ของ listener ส่ง multicast 6 ครั้งห่างกัน 100 ms ตอนเริ่ม (frame 3–6, 9, 10; frame 7 และ 8 ไม่ใช่ SPDP) แล้วจึงเปลี่ยนเป็นคาบ 3 s (ครั้งถัดไปคือ frame 99) 6 ครั้ง = ประกาศทันที 1 ครั้งตอน enable participant + initial announcements `count` = 5 ตามภาค 4 §1.2 ฝั่ง talker ก็ส่ง 6 ครั้งเช่นกัน (multicast frame 12, 61, 85, 87, 90, 92) ตั้งแต่ครั้งที่ 2 มีสำเนา unicast ไปยัง listener ที่รู้จักแล้วคู่กันด้วย (frame 60, 84, 86, 89, 91) และมี unicast อีก 1 ฉบับ (frame 21) ส่งทันทีหลังได้รับ `DATA(p)` ของ listener (frame 15)
+- `DATA(p)` มี parameter ตามลำดับที่ภาค 4 ทำนายไว้ รวมถึง SHM locator **kind `0x13` (=19)** ซึ่ง Wireshark แสดงว่า "Unknown" และ `USER_DATA` = `enclave=/;\0`
 - **ข้อค้นพบใหม่ (privacy):** `PID_PROPERTY_LIST` ส่ง `fastdds.physical_data.host` (hash ของเครื่อง), **`fastdds.physical_data.user` = ชื่อผู้ใช้ (`root`)** และ **`fastdds.physical_data.process` = PID** ผ่าน multicast ให้ทุกเครื่องใน subnet ควรระวังในเครือข่ายที่ใช้ร่วมกับผู้อื่น
 - **ข้อค้นพบใหม่:** reader ของ `ros_discovery_info` ประกาศ unicast locator ที่ **UDP port 7000** แยกจาก 7411 (เห็นใน `DATA(r)` frame 29, 69) Wireshark จึงแปลผิดเป็นโปรโตคอล "RX" ส่วนสาเหตุในโค้ดยังไม่ได้ไล่ [K]
 
@@ -201,10 +201,10 @@ frame 95 ใน `exp1_fastdds_default.pcap` คือ `"Hello World: 1"` ตั�
 
 - หลังจาก router gossip ส่งข้อมูลให้แล้ว session ของ talker (172.20.0.4) กับ listener (172.20.0.3) **มี TCP connection ตรงถึงกัน** โดยใน capture นี้ฝั่ง listener เป็นผู้เปิด (frame 60: SYN จาก 172.20.0.3:57268 ไป 172.20.0.4:35545 [V: `tcp.flags.syn==1`, แก้เมื่อ 2026-11-28 จากเดิมที่เขียนว่า talker เป็นผู้เปิด]) ส่วน sample วิ่งจาก talker ไป listener บน connection นี้ ข้อมูลจึงไม่ผ่าน router (172.20.0.2:7447) ตรงตาม README ของ rmw_zenoh
 - หนึ่ง sample = **161 B** (Ethernet 14 + IP 20 + TCP 32 + Zenoh 95) **สั้นกว่า RTPS 37 B**
-- TCP payload ขึ้นต้นด้วย `5d 00` คือ batch length แบบ u16 little-endian (=93) ตรงตามภาค 2 §4.2
-- attachment ของ rmw_zenoh ยาว 33 B ตรงตามภาค 2: sequence number (8) + source timestamp (8) + ความยาว GID (1) + GID (16)
+- TCP payload ขึ้นต้นด้วย `5d 00` คือ batch length แบบ u16 little-endian (=93) ตรงตามภาค 4 §4.2
+- attachment ของ rmw_zenoh ยาว 33 B ตรงตามภาค 4: sequence number (8) + source timestamp (8) + ความยาว GID (1) + GID (16)
 - CDR payload ยาว 23 B ไม่มี padding ท้าย ส่วน RTPS pad เป็น 24 B
-- การแยก field `FRAME 0x25`, `PUSH 0x1d`, `PUT 0xa1` และ timestamp ถอดด้วยมือตามลำดับ codec ที่อ่านจาก source ของ Zenoh 1.10.1 แต่ binary ที่ใช้ในการทดลองจริงคือ zenoh-c 1.8.0 / zenoh 1.8.0 (commit `2687c51`) จาก `ros-lyrical-zenoh-cpp-vendor 0.10.6` (ดูหมายเหตุเวอร์ชันใน[ภาค 2 §4](02_wire_format_and_kernel.md#4-rmw_zenoh_cpp-บนสาย)) ยังไม่ได้เทียบ codec สองเวอร์ชันทีละ field และยังไม่ได้ตรวจด้วย Zenoh dissector [K]
+- การแยก field `FRAME 0x25`, `PUSH 0x1d`, `PUT 0xa1` และ timestamp ถอดด้วยมือตามลำดับ codec ที่อ่านจาก source ของ Zenoh 1.10.1 แต่ binary ที่ใช้ในการทดลองจริงคือ zenoh-c 1.8.0 / zenoh 1.8.0 (commit `2687c51`) จาก `ros-lyrical-zenoh-cpp-vendor 0.10.6` (ดูหมายเหตุเวอร์ชันใน[ภาค 4 §4](04_wire_format_and_kernel.md#4-rmw_zenoh_cpp-บนสาย)) ยังไม่ได้เทียบ codec สองเวอร์ชันทีละ field และยังไม่ได้ตรวจด้วย Zenoh dissector [K]
 
 วิธีทำซ้ำ: [§9.2](#92-การทดลองที่-16-run_experimentssh)
 
@@ -214,7 +214,7 @@ frame 95 ใน `exp1_fastdds_default.pcap` คือ `"Hello World: 1"` ตั�
 
 #### 2.4.1 Setup
 
-- image `lyrical-wire:exp`: `ros-lyrical-sros2 0.16.6`, `ros-lyrical-fastdds 3.6.2` จาก apt **มี security plugin ครบ** [V: `strings libfastdds.so.3.6.2.0` เจอ `DDS:Auth:PKI-DH:1.0`, `DDS:Access:Permissions:1.0`, `DDS:Crypto:AES_GCM_GMAC` และ handshake ด้านล่างเกิดจริง] ตรงกับภาค 2 §3.7 ที่ว่า `.deb` build ด้วย `-DSECURITY=ON`
+- image `lyrical-wire:exp`: `ros-lyrical-sros2 0.16.6`, `ros-lyrical-fastdds 3.6.2` จาก apt **มี security plugin ครบ** [V: `strings libfastdds.so.3.6.2.0` เจอ `DDS:Auth:PKI-DH:1.0`, `DDS:Access:Permissions:1.0`, `DDS:Crypto:AES_GCM_GMAC` และ handshake ด้านล่างเกิดจริง] ตรงกับภาค 4 §3.7 ที่ว่า `.deb` build ด้วย `-DSECURITY=ON`
 - keystore สร้างใหม่ทุกครั้งที่รัน (`ros2 security create_keystore`, `create_enclave /talker`, `create_enclave /listener`) ใน `out/sros2/` ซึ่ง git ignore certificate เป็น ECDSA P-256 (`prime256v1`, `ecdsa-with-SHA256`) [V: `openssl x509` ใน `keystore.log`]
 - env: `ROS_SECURITY_KEYSTORE`, `ROS_SECURITY_ENABLE=true`, `ROS_SECURITY_STRATEGY=Enforce`, `--ros-args --enclave /talker` หรือ `/listener` · `ROS_DOMAIN_ID=15` (governance ถูกสร้างสำหรับ domain นี้ และกัน traffic ของการทดลองอื่นบน network เดียวกัน)
 - layout แบบการทดลองที่ 1: talker 172.22.1.3 → listener 172.22.1.2 บน bridge `ctrnet`, `tcpdump -i eth0` ในฝั่ง listener แต่ละรอบรันแบบ secure แล้วตามด้วย plain (ไม่มี security) ใน session เดียวกัน
@@ -245,7 +245,7 @@ governance ที่ `create_keystore` สร้าง (ส่วนที่ก
 | crypto token exchange (`ParticipantVolatileMessageSecure`) | ทั้งสองทาง | 32 frame ต่อรอบ (frame ละ 222–666 B) | อนุมานจาก frame ที่มี `SEC_PREFIX` แต่**ไม่มี** `SRTPS_PREFIX` (writer ID อยู่ใน `SEC_BODY` ที่เข้ารหัส จึงอ่านตรงไม่ได้) |
 | SEDP และ liveliness | | ห่อด้วย `SRTPS_PREFIX`/`SEC_*` ทั้งหมด | ไม่พบสตริง `chatter` หรือ `rt/chatter` ใน pcap secure ทั้ง 6 ไฟล์ (pcap plain มี) |
 
-handshake รวม **3 message, 12 150 B** ตัวกลไกเป็นตามสเปก DDS-Security (PKI-DH) ที่ภาค 4 §6.1 อธิบาย [K] ส่วนขนาดและลำดับเป็น [V] key agreement ที่ประกาศคือ `ECDH+prime256v1-CEUM` และลายเซ็น `ECDSA-SHA256`
+handshake รวม **3 message, 12 150 B** ตัวกลไกเป็นตามสเปก DDS-Security (PKI-DH) ที่ภาค 2 §6.1 อธิบาย [K] ส่วนขนาดและลำดับเป็น [V] key agreement ที่ประกาศคือ `ECDH+prime256v1-CEUM` และลายเซ็น `ECDSA-SHA256`
 
 | ช่วงจาก SPDP แรกของ talker ถึง sample แรกที่ผู้รับได้ (`timing`, 3 รอบ) | plain | SROS2 Enforce |
 |---|---|---|
@@ -301,7 +301,7 @@ handshake รวม **3 message, 12 150 B** ตัวกลไกเป็นต
 
 ## 3. QoS บนสาย (การทดลองที่ 16)
 
-> ทดลอง 2026-11-27 (kernel 7.0.0-44, image `lyrical-wire:exp`) · script [`run_qos.sh`](../captures/scripts/run_qos.sh) + [`qos_pub.py`](../captures/scripts/qos_pub.py) / [`qos_sub.py`](../captures/scripts/qos_sub.py) / [`qos_common.py`](../captures/scripts/qos_common.py) + [`qos_summary.py`](../captures/scripts/qos_summary.py) · ผล [`qos_summary.csv`](../captures/results/qos_summary.csv), [`qos_node_logs.txt`](../captures/results/qos_node_logs.txt) · PID และการเข้ารหัสค่าของ QoS แต่ละตัว, Duration_t และการแปลง enum ของ rmw เป็นค่าบนสายอยู่ใน[ภาค 2 §1.6](02_wire_format_and_kernel.md#16-qos--byte-บนสาย) หัวข้อนี้เป็นผลของการทดลอง
+> ทดลอง 2026-11-27 (kernel 7.0.0-44, image `lyrical-wire:exp`) · script [`run_qos.sh`](../captures/scripts/run_qos.sh) + [`qos_pub.py`](../captures/scripts/qos_pub.py) / [`qos_sub.py`](../captures/scripts/qos_sub.py) / [`qos_common.py`](../captures/scripts/qos_common.py) + [`qos_summary.py`](../captures/scripts/qos_summary.py) · ผล [`qos_summary.csv`](../captures/results/qos_summary.csv), [`qos_node_logs.txt`](../captures/results/qos_node_logs.txt) · PID และการเข้ารหัสค่าของ QoS แต่ละตัว, Duration_t และการแปลง enum ของ rmw เป็นค่าบนสายอยู่ใน[ภาค 4 §1.6](04_wire_format_and_kernel.md#16-qos--byte-บนสาย) หัวข้อนี้เป็นผลของการทดลอง
 
 ### 3.1 Setup และรายการ case
 
@@ -360,7 +360,7 @@ frame 58  .2 -> .3  ACKNACK   base 21 numBits 0 -> ขอ SN [] count 3 F=1
 
 - KEEP_LAST 1: writer แนบ HEARTBEAT ต่อท้าย DATA ทุกตัวโดย `firstSN = lastSN = SN ล่าสุด` (เช่น frame 86: DATA SN 4 + `HEARTBEAT firstSN 4 lastSN 4`) reader จึงถือว่า SN ที่ขาด (3) ไม่มีให้ขอแล้วและตอบ ACKNACK `base 5 numBits 0 F=1` ทันที **RELIABLE + KEEP_LAST 1 จึงไม่รับประกันว่าได้ทุก sample** ข้อมูลที่หายไม่ถูกขอซ้ำเลย [V: `loss_d1` frame 84–95]
 - KEEP_LAST 50: HEARTBEAT `firstSN 1 lastSN 50` ต่อท้าย DATA สุดท้าย (frame 99) แล้ว reader ขอ 8 SN ที่ขาดใน ACKNACK เดียว และ writer ส่งซ้ำครบ [V: `loss_d50` frame 99–102]
-- HEARTBEAT ต่อท้าย DATA ทุกตัวเห็นเมื่อ history ของ writer เต็ม (`loss_d1` ทุก sample, `tl_d10` ตอนส่งซ้ำ 10 ตัว) แต่ไม่เห็นใน `loss_d50` ช่วงที่ history ยังไม่เต็ม [V] ตรงกับเงื่อนไขข้อ 1 `history_->isFull()` ของการแนบ HEARTBEAT ใน [ภาค 2 §2.3](02_wire_format_and_kernel.md#23-ค่าเวลา-default-ของ-fast-dds-36x)
+- HEARTBEAT ต่อท้าย DATA ทุกตัวเห็นเมื่อ history ของ writer เต็ม (`loss_d1` ทุก sample, `tl_d10` ตอนส่งซ้ำ 10 ตัว) แต่ไม่เห็นใน `loss_d50` ช่วงที่ history ยังไม่เต็ม [V] ตรงกับเงื่อนไขข้อ 1 `history_->isFull()` ของการแนบ HEARTBEAT ใน [ภาค 4 §2.3](04_wire_format_and_kernel.md#23-ค่าเวลา-default-ของ-fast-dds-36x)
 - **ไม่พบ GAP submessage ใน capture ใดเลย** (11 capture ของการทดลองนี้ และ exp1–exp6 เดิม) [V: `rtps_peek.py sms <pcap> GAP` ว่างทุกไฟล์] Fast DDS 3.6.2 ในสถานการณ์เหล่านี้ใช้ `firstSN` ของ HEARTBEAT บอกว่า SN ก่อนหน้าไม่มีแล้ว ตัวถอด GAP ของ `rtps_peek.py -v` จึงตรวจกับ tshark ด้วย frame สังเคราะห์ (GAP `gapStart 3`, `gapList base 7 numBits 5 bitmap 10100` → SN 3..7, 9) แทน capture จริง
 
 ### 3.4 liveliness
@@ -406,9 +406,9 @@ frame 58  .2 -> .3  ACKNACK   base 21 numBits 0 -> ขอ SN [] count 3 F=1
 
 ### 4.1 ภาพ 640×480 rgb8 แบบ RELIABLE (การทดลองที่ 2)
 
-| ค่า | คำทำนาย (ภาค 2 §2.4) | ผลจริง |
+| ค่า | คำทำนาย (ภาค 4 §2.4) | ผลจริง |
 |---|---|---|
-| sampleSize | 921 652 B | **921 648 B** (ต่างกัน 4 B เพราะภาค 2 สมมติ `frame_id = "camera"` (12 B ใน CDR) แต่ [`img_pub.py`](../captures/scripts/img_pub.py) ใช้ `"f0"`… (8 B) คำนวณใหม่ด้วย `"f0"` ได้ 921 648 ตรงพอดี และยืนยันว่า sampleSize นับรวม encapsulation 4 B ดูภาค 2 §2.4) |
+| sampleSize | 921 652 B | **921 648 B** (ต่างกัน 4 B เพราะภาค 4 สมมติ `frame_id = "camera"` (12 B ใน CDR) แต่ [`img_pub.py`](../captures/scripts/img_pub.py) ใช้ `"f0"`… (8 B) คำนวณใหม่ด้วย `"f0"` ได้ 921 648 ตรงพอดี และยืนยันว่า sampleSize นับรวม encapsulation 4 B ดูภาค 4 §2.4) |
 | fragmentSize | 65 324 B (เมื่อมี statistics) | **65 324 B** |
 | DATA_FRAG ต่อภาพ | 15 | **15** (ครบทั้ง 5 ภาพ) |
 | IP fragment ต่อ datagram | 45 | **45** (reassembled 65 476 B) |
@@ -452,7 +452,7 @@ NACK_FRAG ทั้ง 4 ฉบับในไฟล์
 | DATA_FRAG ที่เห็นใน capture | 15/15 ครบทุกภาพ | — |
 
 - capture เห็น fragment ครบทุกภาพ แปลว่า**ข้อมูลมาถึงเครื่องครบ แต่ kernel ทิ้งตอนนำเข้า socket queue** (`__udp_enqueue_schedule_skb`) ซึ่งอยู่หลังจุดที่ tcpdump มองเห็น
-- ผลนี้สอดคล้องกับการวิเคราะห์ของภาค 2 §5.3 ว่าค่าเริ่มต้น 212 992 B รับ datagram เต็มขนาด 65 KB ได้เพียง 1–2 ก้อน (เพราะคิดตาม `truesize`)
+- ผลนี้สอดคล้องกับการวิเคราะห์ของภาค 4 §5.3 ว่าค่าเริ่มต้น 212 992 B รับ datagram เต็มขนาด 65 KB ได้เพียง 1–2 ก้อน (เพราะคิดตาม `truesize`)
 - เมื่อ 2026-11-24 รันซ้ำ 2 รอบได้ตัวเลขเดิมทุกตัว (13/20, 45 และ 20/20, 0) ตัวเลขในตารางข้างบนมาจากรอบนั้น
 
 #### 4.2.2 รันซ้ำ 2026-11-27: ทิศทางเดิม ขนาดของการสูญหายลดลง
@@ -499,7 +499,7 @@ NACK_FRAG ทั้ง 4 ฉบับในไฟล์
 - ทุก run ของแต่ละแขนให้ค่าเดียวกัน (ไม่มีค่าอื่นปนในคอลัมน์ `rb_B_port`)
 - `listenSocketBufferSize` เปลี่ยนเฉพาะ `rb` ของ listen socket ทั้ง 4 ตัวของ participant (7400 multicast discovery, 7410 metatraffic unicast, 7411 user unicast และ 7000) send socket ของ Host B ยังเป็น 212 992 SHM ยังอยู่ (`fastdds_port7411`, `fastdds_port7000` และ segment ของ participant รวม 6 ไฟล์) และ port ที่เปิดฟังชุดเดียวกับ `noxml`
 - `oldbigbuf` ยืนยันตัวแปรกวนทั้งสามข้อของ §4.2.3: `/dev/shm` ไม่มีไฟล์ `fastdds*` เลย (SHM transport หายไป) และ send socket ของทั้งสองฝั่งได้ `tb8388608`
-- ค่าที่ได้คือ `2 × min(ค่าที่ขอ, rmem_max)` ตรงตามกฎใน [ภาค 2 §5.3](02_wire_format_and_kernel.md) ส่วน `noxml` ได้ `rmem_default` โดยไม่คูณ 2 ผลที่ตามมาซึ่งควรระวัง: **XML ที่ขอ 212992 (เท่า `rmem_default`) ไม่ได้ให้ค่าเท่า default แต่ได้ 425 984** แขนควบคุมที่ให้ค่าเท่า default จริงคือขอ 106 496
+- ค่าที่ได้คือ `2 × min(ค่าที่ขอ, rmem_max)` ตรงตามกฎใน [ภาค 4 §5.3](04_wire_format_and_kernel.md) ส่วน `noxml` ได้ `rmem_default` โดยไม่คูณ 2 ผลที่ตามมาซึ่งควรระวัง: **XML ที่ขอ 212992 (เท่า `rmem_default`) ไม่ได้ให้ค่าเท่า default แต่ได้ 425 984** แขนควบคุมที่ให้ค่าเท่า default จริงคือขอ 106 496
 - **ข้อจำกัดของ host:** `net.core.rmem_max` = 4 194 304 ทำให้ขอ 8 MiB ได้ผลเท่าขอ 4 MiB (8 388 608) การทดสอบจุดที่สูงกว่านี้ต้องให้ผู้ใช้สั่ง `sudo sysctl -w net.core.rmem_max=<ค่า>` บน host เอง script ไม่แก้ค่านี้ ส่วนการตั้งผ่าน container ทำไม่ได้: บน kernel นี้ `net.core.rmem_max` ไม่ใช่ค่าต่อ network namespace ไฟล์ใน container เป็น `-r--r--r--` และ `docker run --sysctl net.core.rmem_max=8388608` ถูกปฏิเสธด้วย `open sysctl net.core.rmem_max file: reopen fd 8: permission denied` (ค่าของ host ยังเป็น 4 194 304 หลังลอง) script พิมพ์ precondition check ทุกครั้งว่าจุดใดถูกจำกัด (`out/rcvbuf_sweep/precheck.txt`)
 
 #### 4.2.6 ผล BEST_EFFORT (20 ภาพต่อ run) [V]
@@ -538,7 +538,7 @@ NACK_FRAG ทั้ง 4 ฉบับในไฟล์
 4. **ขนาดของปัญหาต่างจากเดิมมาก** วันนี้ค่าเริ่มต้นหายเพียง `f0` (ภาพแรก) ทุก run ส่วนภาพที่ 2–20 ผ่านเกือบทั้งหมด (ข้อยกเว้นเดียวคือ `f10` 1 ครั้ง) ไม่ใช่ 7/20 อย่างวันที่ 2026-11-24 ข้อสังเกตจาก capture ที่สอดคล้องกัน [V: timing] แต่ยังไม่ได้พิสูจน์ว่าเป็นสาเหตุ:
    - ใน capture ของ 2026-11-24 ([`exp5_image_besteffort.pcap.gz`](../captures/exp5_image_besteffort.pcap.gz)) ภาพหนึ่งใช้เวลาจาก IP fragment แรกถึงสุดท้าย median 1.04 ms ระยะห่างระหว่าง IP fragment median 1 µs (ความละเอียดของ pcap คือ 1 µs)
    - ใน run วันนี้ภาพแรกยังมาเร็วแบบนั้น (0.74–0.96 ms, ระยะห่าง 1 µs) แต่ภาพที่ 2–20 ช้าลงเป็น median ราว 3.4–3.9 ms (ระยะห่าง 3 µs) ตาม run อ้างอิงที่เก็บ pcap ไว้ 3 run ([`shaping_burst_per_image.csv`](../captures/results/shaping_burst_per_image.csv) แถว `none_*`) และ `burst_ms_min` 0.72–1.47 ms กับ `burst_ms_med` 3.40–4.18 ms ของ 81 run ใน `rcvbuf_sweep_runs.csv`
-   - ที่ buffer ค่า default ภาพที่หายคือภาพที่มาเร็ว ทั้งวันนี้ (ภาพแรก) และวันที่ 2026-11-24 (ทุกภาพเร็ว หาย 7/20) ข้อมูลที่มาเร็วกว่าเติม socket เร็วกว่าที่ thread `dds.udp.7411` ระบาย ตามกลไกใน [ภาค 2 §5.3](02_wire_format_and_kernel.md) และ §4.3 แสดงว่าเมื่อบังคับให้ทุกภาพมาช้าเท่า 1 GbE การสูญหายที่ค่า default หายไปเอง
+   - ที่ buffer ค่า default ภาพที่หายคือภาพที่มาเร็ว ทั้งวันนี้ (ภาพแรก) และวันที่ 2026-11-24 (ทุกภาพเร็ว หาย 7/20) ข้อมูลที่มาเร็วกว่าเติม socket เร็วกว่าที่ thread `dds.udp.7411` ระบาย ตามกลไกใน [ภาค 4 §5.3](04_wire_format_and_kernel.md) และ §4.3 แสดงว่าเมื่อบังคับให้ทุกภาพมาช้าเท่า 1 GbE การสูญหายที่ค่า default หายไปเอง
    - สาเหตุที่ผู้ส่งช้าลงหลังภาพแรก (เช่น CPU frequency governor ซึ่งตอนวัดเป็น `powersave`, การเปลี่ยน kernel 7.0.0-43 → -44) ยังไม่ได้ตรวจ [K: สมมติฐาน]
 5. ผลข้อ 1–3 เป็นผลบน veth ในเครื่องเดียว ดูข้อจำกัดใน §8.1 และผลเมื่อจำกัดอัตราส่งให้เท่า 1 GbE ใน §4.3
 
@@ -599,7 +599,7 @@ veth ไม่มี link rate: IP fragment 45 ชิ้นของ datagram 65
 | wifi | BE 4194304 | 5 | 17.00 (16–18) | 15.0 | 0 (0–0) | – | – | 19 |
 | wifi | REL `noxml` | 5 | 20 (20–20) | 0 | 0 (0–0) | 173.2 (166–179) | 1 220.2 (1 193–1 233) | 60 |
 
-1. **ที่อัตรา 1 Gbit/s buffer ค่า default พอสำหรับ workload นี้** ไม่มี `RcvbufErrors` เลยใน 15 run ของ tbf ทั้งที่ `SO_RCVBUF` 212 992 B ภาพแรกที่หายทุก run บน veth ก็ไม่หาย ข้อสรุป "ต้องเพิ่ม buffer" ของ §4.2 จึงขึ้นกับความเร็วที่ข้อมูลมาถึง ซึ่งบน veth สูงกว่าบนสายจริง (แต่ถ้า thread รับถูกหน่วงนานกว่า ~1 datagram ที่ 1 GbE คือราว 0.5 ms การทิ้งยังเกิดได้ตามกลไกใน [ภาค 2 §5.3](02_wire_format_and_kernel.md); 5 run ต่อแขนไม่พอจะบอกว่าโอกาสเป็นศูนย์)
+1. **ที่อัตรา 1 Gbit/s buffer ค่า default พอสำหรับ workload นี้** ไม่มี `RcvbufErrors` เลยใน 15 run ของ tbf ทั้งที่ `SO_RCVBUF` 212 992 B ภาพแรกที่หายทุก run บน veth ก็ไม่หาย ข้อสรุป "ต้องเพิ่ม buffer" ของ §4.2 จึงขึ้นกับความเร็วที่ข้อมูลมาถึง ซึ่งบน veth สูงกว่าบนสายจริง (แต่ถ้า thread รับถูกหน่วงนานกว่า ~1 datagram ที่ 1 GbE คือราว 0.5 ms การทิ้งยังเกิดได้ตามกลไกใน [ภาค 4 §5.3](04_wire_format_and_kernel.md); 5 run ต่อแขนไม่พอจะบอกว่าโอกาสเป็นศูนย์)
 2. **RELIABLE + tbf ส่งซ้ำโดยไม่มีอะไรหาย:** ทุก run มี NACK_FRAG 20 ฉบับ (หนึ่งฉบับต่อภาพ) และ DATA_FRAG ส่งซ้ำ 3 ก้อน แม้ `RcvbufErrors` = 0 และ capture เห็นครบ ตัวอย่างใน pcap ของ run `1127230932_tbf1g_rel_noxml_r01` (เก็บไว้ใน `out/shaping/runs/`, ไม่อยู่ใน repo): writer แทรก HEARTBEAT ระหว่าง DATA_FRAG ของ SN 1 reader ตอบด้วย NACK_FRAG ขอ fragment 13–15 (frame 697) ขณะที่ fragment 13 ยังมาไม่ครบ (IP fragment แรกของมันอยู่ที่ frame 666) และ 14–15 ยังไม่ถูกส่ง writer จึงส่ง 13, 14, 15 ซ้ำหลังส่งตัวจริงครบ (frame 763–855) เป็นการซ่อมที่ไม่จำเป็นเพราะ link ช้ากว่าจังหวะ heartbeat ส่วนว่าทำไม NACK_FRAG ของภาพอื่นไม่ทำให้ส่งซ้ำยังไม่ได้ตรวจ
 3. **wifi (จำลอง): ภาพหายเพราะ frame หาย ไม่ใช่เพราะ buffer** `RcvbufErrors` = 0 ทุก run และ buffer 4 MiB ไม่ช่วย (15.0% เทียบ 13.0% ซึ่งต่างกันภายในความแปรปรวนของ 5 run) ภาพที่หายในแต่ละ run ไม่เกินจำนวน frame ที่ netem ทิ้ง (`tcA_dropped`) เพราะ IP fragment หายหนึ่งชิ้นทำให้ datagram ประกอบไม่ได้ และ DATA_FRAG หายหนึ่งก้อนทำให้ภาพ BEST_EFFORT หายทั้งภาพ ค่าคำนวณ 1 − (1 − 0.0002)⁶³⁵ ≈ 11.9% ต่อภาพ ใกล้กับที่วัดได้ (`ReasmFails` เป็น 0 เพราะ timeout ของ reassembly 30 s ยังไม่หมดตอนอ่านตัวนับ)
 4. **RELIABLE บน wifi จำลอง ได้ครบ 20/20 แต่ traffic ภาพเพิ่มราว 5 เท่า** (DATA_FRAG เฉลี่ย 1 520.2 ต่อ run เทียบกับ 300) ขณะที่ netem ทิ้งเพียง 7–18 frame ต่อ run การส่งซ้ำส่วนใหญ่จึงไม่ได้ซ่อมสิ่งที่หายจริง น่าจะเป็นกลไกเดียวกับข้อ 2 ที่ขยายตัวเมื่อภาพหนึ่งใช้เวลา 95 ms (ยังไม่ได้วิเคราะห์ทีละ NACK_FRAG) ผลนี้มีนัยกับการส่งภาพแบบ RELIABLE บน link ช้า: ภาระที่เพิ่มขึ้นมาจาก heartbeat/NACK timing มากกว่าจาก loss
@@ -629,7 +629,7 @@ veth ไม่มี link rate: IP fragment 45 ชิ้นของ datagram 65
 | `max_msg_size`, `sockets_size`, `non_blocking`, `tcp_negotiation_timeout` ของ builtin transports | attribute ของ `<builtinTransports>` ใน XML หรือ env แบบ `LARGE_DATA?max_msg_size=1MB&sockets_size=1MB&non_blocking=true` (รูปแบบ env เป็น [K] จากเอกสาร eProsima) | ขนาด RTPS message สูงสุด, `SO_SNDBUF`/`SO_RCVBUF` ของทุก socket ที่ builtin transport สร้าง, send แบบไม่ block | XSD บรรทัด 206–218; default `non_blocking_send=false`, `maxMessageSize=s_maximumMessageSize`, `sockets_buffer_size=0` (= ค่าของระบบ), `tcp_negotiation_timeout=0` ใน `BuiltinTransports.hpp` บรรทัด 39–68 | ยังไม่ได้ verify |
 | `maxMessageSize` ของ transport descriptor | XML `<transport_descriptor><maxMessageSize>` + `<userTransports>` + `<useBuiltinTransports>false` | กำหนดขนาด RTPS message จึงกำหนดขนาด DATA_FRAG: 1400 → datagram ≤ 1428 B ต่อ IP packet ไม่มี IP fragment | XSD บรรทัด 977; profile [`fastdds_mtu1400.xml`](../captures/scripts/fastdds_mtu1400.xml) ผ่าน `xmllint --schema` | วัดแล้ว (§4.4.3–4.4.4) |
 | `sendBufferSize` / `receiveBufferSize` (descriptor), `<rtps><sendSocketBufferSize>` / `<listenSocketBufferSize>` (participant) | XML | `SO_SNDBUF` / `SO_RCVBUF` (kernel คูณ 2, จำกัดด้วย `wmem_max`/`rmem_max`) | XSD บรรทัด 162–163, 975–976 | วัดแล้ว (§4.2) |
-| flow controller `max_bytes_per_period` / `period_ms` / `scheduler` | XML `<flow_controller_descriptor_list>` ของ participant + `<data_writer><qos><publishMode><flow_controller_name>` + env `RMW_FASTRTPS_PUBLICATION_MODE=ASYNCHRONOUS` | pacing ฝั่งผู้ส่ง; ถ้า `max_bytes_per_period` < 64 KB จะบีบขนาด fragment ด้วย ([ภาค 2 §3.6](02_wire_format_and_kernel.md#36-flow-controller)) | XSD บรรทัด 190, 1977–1978; profile [`fastdds_flowctl.xml`](../captures/scripts/fastdds_flowctl.xml) ผ่าน `xmllint` | วัดแล้ว (§4.4.5 ข้อ 7, ค่าเดียว) |
+| flow controller `max_bytes_per_period` / `period_ms` / `scheduler` | XML `<flow_controller_descriptor_list>` ของ participant + `<data_writer><qos><publishMode><flow_controller_name>` + env `RMW_FASTRTPS_PUBLICATION_MODE=ASYNCHRONOUS` | pacing ฝั่งผู้ส่ง; ถ้า `max_bytes_per_period` < 64 KB จะบีบขนาด fragment ด้วย ([ภาค 4 §3.6](04_wire_format_and_kernel.md#36-flow-controller)) | XSD บรรทัด 190, 1977–1978; profile [`fastdds_flowctl.xml`](../captures/scripts/fastdds_flowctl.xml) ผ่าน `xmllint` | วัดแล้ว (§4.4.5 ข้อ 7, ค่าเดียว) |
 | `heartbeat_period` | XML `<data_writer><times><heartbeat_period>` | คาบ HEARTBEAT ของ writer RELIABLE จึงคุมจังหวะ NACK_FRAG/ส่งซ้ำ (เกี่ยวกับการส่งซ้ำที่ไม่จำเป็นใน §4.3.4 ข้อ 2) | XSD บรรทัด 889 | ยังไม่ได้ verify |
 | `non_blocking_send` (descriptor) | XML | `sendmsg` แบบไม่รอเมื่อ send buffer เต็ม (datagram ถูกทิ้งที่ผู้ส่งแทน) | XSD บรรทัด 1004 | ยังไม่ได้ verify |
 | jumbo frame (MTU 9000) | NIC + switch ทั้งเส้นทาง (`ip link set dev <nic> mtu 9000`) หรือ network ของ Docker (`docker network create -o com.docker.network.driver.mtu=9000`) | datagram 65 KB แตกเป็น ~8 IP fragment แทน 45 | [K] | ยังไม่ได้ verify (protocol: สร้าง network ของ Docker ที่ MTU 9000 แล้วรันแขน `noxml` ซ้ำ; `ip link set eth0 mtu` ใน container เปลี่ยนแค่ปลายเดียวของ veth) |
@@ -714,7 +714,7 @@ veth ไม่มี link rate: IP fragment 45 ชิ้นของ datagram 65
 
 1. **`LARGE_DATA` เปลี่ยน transport ของข้อมูลเป็น TCP จริง [V: capture]** capture ของ run `1127235521_none_be_largedata_r01` (เก็บไว้ใน `out/tuning/none/runs/` ไม่อยู่ใน repo) มีการเชื่อมต่อ TCP เดียว เปิดจาก Host B (port ชั่วคราว) ไปที่ Host A port 45365 (ไม่ใช่ 74xx และไม่เหมือนกันระหว่าง run: run ทดสอบก่อนหน้าได้ 33787) UDP ที่เหลือมีแค่ SPDP multicast ไป 239.255.0.1:7400 (socket UDP ของผู้รับคือ 7400 + port ชั่วคราว ไม่มี 7410/7411 คอลัมน์ `udp_ports_B`) ไม่มี DATA_FRAG บน UDP, `ReasmReqds` = 0 และ `RcvbufErrors` = 0 ทุก run TCP payload ผู้ส่ง→ผู้รับ 18 502 914 B ต่อ run BE = 925 146 B ต่อภาพที่ส่ง (ทั้ง 20 ภาพเดินทางบน TCP ครบ) SHM ยังถูกสร้าง (`/dev/shm` ของผู้รับมีไฟล์ `fastdds*` 6 ไฟล์) แต่ไม่ถูกใช้ข้าม container
 2. **แต่ `LARGE_DATA` ทำให้ภาพ 2 ภาพแรกหายทุก run แบบ BEST_EFFORT** (8/8 run ทั้งสองเงื่อนไข) ทั้งที่ byte ของ `f0`/`f1` ถูกส่งบน TCP แล้ว (TCP payload นับครบ 20 ภาพ และ TCP เชื่อมต่อแล้วราว 3 s ก่อน `f0`) แบบ RELIABLE ได้ครบ แต่ `f0` มาถึงช้า 780–828 ms (คอลัมน์ latency max; `f1` ~290 ms ใน run ที่ดูทีละภาพ) และ TCP payload ของ REL มากกว่า BE 1 929 963 B ≈ 2.1 ภาพบน veth: ภาพแรก ๆ ถูกส่งซ้ำทั้งภาพ แปลว่าครั้งแรกถูกทิ้งเหนือ TCP ในผู้รับ สาเหตุ (เช่นการต่อ logical port ของ TCP transport ที่ `tcp_negotiation_timeout` = 0) ยังไม่ได้ไล่ใน source [K] ข้อนี้ขัดกับภาพที่ว่า `LARGE_DATA` "แก้ปัญหา" ภาพหาย: บน veth ภาพหายมากกว่า `noxml` (2 เทียบ 1 ต่อ run) ส่วน `RcvbufErrors` หายไปจริง
-3. **`mtu1400` กำจัด IP fragmentation แต่ไม่ได้ทำให้ socket ทิ้งน้อยลงบน veth** DATA_FRAG 753 ก้อนต่อภาพ แต่ละก้อนเป็น 1 IP packet (`ip_frags_per_dgram` = 1, `ReasmReqds` = 0) และ capture เห็นครบทุกก้อน แต่ `RcvbufErrors` ยังเกิด (median 5, สูงสุด 14) เพราะ socket buffer 212 992 B ถูกหักด้วย truesize ของ skb ต่อ datagram ([ภาค 2 §5.3](02_wire_format_and_kernel.md)) datagram เล็กจำนวนมากจึงไม่ได้ช่วย ผลคือหาย 1 ภาพใน 2 จาก 4 run BE ต้นทุน: frame ต่อภาพ +18% (757.5 เทียบ 639.5) byte +11% และภาพใช้เวลาบนสาย 12.5 ms แทน 7.6 ms ภายใต้ `tbf1g` (การส่งแบบ sync ทีละ datagram ช้ากว่าอัตรา 1 Gbit/s) ข้อดีของ fragment ≤ MTU คือ loss ของ frame หนึ่งเสีย fragment เดียวไม่ใช่ 45 ซึ่งต้องทดสอบด้วย loss จริง (`wifi` ใน §4.3) ยังไม่ได้รัน
+3. **`mtu1400` กำจัด IP fragmentation แต่ไม่ได้ทำให้ socket ทิ้งน้อยลงบน veth** DATA_FRAG 753 ก้อนต่อภาพ แต่ละก้อนเป็น 1 IP packet (`ip_frags_per_dgram` = 1, `ReasmReqds` = 0) และ capture เห็นครบทุกก้อน แต่ `RcvbufErrors` ยังเกิด (median 5, สูงสุด 14) เพราะ socket buffer 212 992 B ถูกหักด้วย truesize ของ skb ต่อ datagram ([ภาค 4 §5.3](04_wire_format_and_kernel.md)) datagram เล็กจำนวนมากจึงไม่ได้ช่วย ผลคือหาย 1 ภาพใน 2 จาก 4 run BE ต้นทุน: frame ต่อภาพ +18% (757.5 เทียบ 639.5) byte +11% และภาพใช้เวลาบนสาย 12.5 ms แทน 7.6 ms ภายใต้ `tbf1g` (การส่งแบบ sync ทีละ datagram ช้ากว่าอัตรา 1 Gbit/s) ข้อดีของ fragment ≤ MTU คือ loss ของ frame หนึ่งเสีย fragment เดียวไม่ใช่ 45 ซึ่งต้องทดสอบด้วย loss จริง (`wifi` ใน §4.3) ยังไม่ได้รัน
 4. **RELIABLE + `mtu1400` + `tbf1g` ส่งซ้ำมากแม้ไม่มีอะไรหาย:** DATA_FRAG ส่งซ้ำเฉลี่ย 192 ก้อนต่อ run (0–512) NACK_FRAG ราว 2 ต่อภาพ ทั้งที่ `RcvbufErrors` = 0 เป็นกลไกเดียวกับ §4.3.4 ข้อ 2 (reader ตอบ HEARTBEAT ที่แทรกระหว่าง fragment ด้วย NACK_FRAG ของ fragment ที่ยังไม่ถูกส่ง) ซึ่งขยายตัวเมื่อภาพหนึ่งใช้เวลานานขึ้น ยังไม่ได้วิเคราะห์ทีละ NACK_FRAG
 5. **Cyclone ค่า default ไม่หายเลยใน 12 run** ทั้งสองเงื่อนไขและทั้งสอง QoS โดยไม่ต้อง tune: `SO_RCVBUF` 2 097 152 (สิบเท่าของ Fast DDS default) และไม่มี NACK_FRAG เลยแม้แบบ RELIABLE รายละเอียดใน §4.4.6
 6. **latency จาก log ใช้เทียบได้จำกัด:** เวลาเริ่มคือหลัง `publish()` คืนค่า แขนที่ใช้เวลาส่งในตัว `publish()` นาน (เช่น `mtu1400` ที่ส่ง 753 datagram แบบ sync) จึงดูเร็วขึ้นทั้งที่ภาพใช้เวลาบนสายนานกว่า สิ่งที่สรุปได้คือ median อยู่ในช่วง 1–4 ms ทุกแขน และ `largedata` RELIABLE มี outlier ~0.8 s ที่ภาพแรก
@@ -728,7 +728,7 @@ veth ไม่มี link rate: IP fragment 45 ชิ้นของ datagram 65
 | `tbf1g` | BE | 20/20 | 0 | 300 | 0 | 0 | 13.908 | 17.59 / 21.49 |
 | `tbf1g` | REL | 20/20 | 0 | 310.7 | 40 | 10.7 (10–12) | 13.893 | 17.71 / 21.13 |
 
-7. **flow controller เป็นแขน Fast DDS เดียวที่ไม่หายเลยบน veth ด้วย `SO_RCVBUF` default** (0/6 run หาย, `RcvbufErrors` 0) เพราะ pacing ทำให้ datagram 65 KB มาถึงห่างกันแทนที่จะมาเป็นก้อนเดียว ภาพหนึ่งภาพใช้ ~13.5 ms ไม่ใช่ ~7.6 ms ของ 1 Gbit/s เพราะ datagram ละ 65 476 B ใส่ได้เพียง 1 ก้อนต่อ period 125 000 B (2 ก้อน = 130 952 B เกิน) จึงได้ 15 datagram ใน ~14 period (คำนวณ, ตรงกับที่วัด) ขนาด fragment ไม่เปลี่ยน (DATA_FRAG 15 ก้อนต่อภาพ) เพราะ `max_bytes_per_period` ใหญ่กว่า 64 KB ตาม[ภาค 2 §3.6](02_wire_format_and_kernel.md#36-flow-controller) ต้นทุนคือ latency (median ~17 ms จาก log เพราะ `publish()` แบบ async คืนค่าทันที เวลานี้จึงรวมเวลาส่งทั้งภาพ ต่างจากแขนอื่น) และ RELIABLE ยังมี NACK_FRAG 2 ต่อภาพและส่งซ้ำ 6–11 ก้อนต่อ run ทั้งที่ไม่มีอะไรหาย (กลไกเดียวกับข้อ 4)
+7. **flow controller เป็นแขน Fast DDS เดียวที่ไม่หายเลยบน veth ด้วย `SO_RCVBUF` default** (0/6 run หาย, `RcvbufErrors` 0) เพราะ pacing ทำให้ datagram 65 KB มาถึงห่างกันแทนที่จะมาเป็นก้อนเดียว ภาพหนึ่งภาพใช้ ~13.5 ms ไม่ใช่ ~7.6 ms ของ 1 Gbit/s เพราะ datagram ละ 65 476 B ใส่ได้เพียง 1 ก้อนต่อ period 125 000 B (2 ก้อน = 130 952 B เกิน) จึงได้ 15 datagram ใน ~14 period (คำนวณ, ตรงกับที่วัด) ขนาด fragment ไม่เปลี่ยน (DATA_FRAG 15 ก้อนต่อภาพ) เพราะ `max_bytes_per_period` ใหญ่กว่า 64 KB ตาม[ภาค 4 §3.6](04_wire_format_and_kernel.md#36-flow-controller) ต้นทุนคือ latency (median ~17 ms จาก log เพราะ `publish()` แบบ async คืนค่าทันที เวลานี้จึงรวมเวลาส่งทั้งภาพ ต่างจากแขนอื่น) และ RELIABLE ยังมี NACK_FRAG 2 ต่อภาพและส่งซ้ำ 6–11 ก้อนต่อ run ทั้งที่ไม่มีอะไรหาย (กลไกเดียวกับข้อ 4)
 
 #### 4.4.6 ภาพ 640×480 ผ่าน Cyclone (default config, การทดลองที่ 10 แขน `cyclone`) [V: `tuning_runs.csv`, `tuning_summary.csv`]
 
@@ -760,7 +760,7 @@ workload และตัวนับเหมือน §4.2 และ 4.4.2 (`i
 - 4 run ต่อแขน (Cyclone 3) น้อยกว่าที่ตั้งใจ (5) ตัวเลขอย่าง "หาย `f0` ใน 2 จาก 4 run" จึงบอกได้แค่ว่าเกิดขึ้นได้ ไม่ใช่อัตรา
 - ทั้งหมดบน veth เครื่องเดียว (ข้อจำกัดเดียวกับ §8.1) `tbf1g` จำลองอัตราของสาย 1 GbE แต่ไม่จำลอง NIC/driver/interrupt
 - แขน `mtu1400` ปิด builtin transports (จึงไม่มี SHM) ร่วมกับลด `maxMessageSize` เป็นการเปลี่ยน 2 อย่างพร้อมกัน แต่ SHM ไม่ถูกใช้ข้าม container ใน `noxml` อยู่แล้ว (ไม่มี traffic SHM ให้เห็น) จึงไม่น่าเป็นตัวแปรกวนของผลข้างบน [K]
-- ไม่ได้วัด CPU ต่อ run (datagram 753 ก้อนต่อภาพน่าจะใช้ syscall มากกว่า 15 ก้อน ตามภาค 2 §3.1 แต่ไม่ได้วัด)
+- ไม่ได้วัด CPU ต่อ run (datagram 753 ก้อนต่อภาพน่าจะใช้ syscall มากกว่า 15 ก้อน ตามภาค 4 §3.1 แต่ไม่ได้วัด)
 - jumbo frame, `heartbeat_period`, option ของ `LARGE_DATA` (`sockets_size`, `non_blocking`, `tcp_negotiation_timeout`), parameter ของ Cyclone และ Zenoh ในตาราง §4.4.1 ที่สถานะ "ยังไม่ได้ verify" ไม่ได้รัน
 
 วิธีทำซ้ำ: [§9.7](#97-การทดลองที่-13-dds-tuning), [§9.5](#95-การทดลองที่-10-cyclone-dds)
@@ -786,7 +786,7 @@ workload และตัวนับเหมือน §4.2 และ 4.4.2 (`i
 | `Tcp OutSegs` ของ publisher (นับเป็น segment ขนาด MSS) | 12 868 ต่อ run ≈ **643 ต่อภาพ** (รวม segment ของการเชื่อมต่อกับ router และ ACK ที่ไม่มีข้อมูล) | 12 851 |
 | `Tcp RetransSegs` ของ publisher | 0 | 0 |
 
-**เทียบกับประมาณการใน [ภาค 2 §4.5](02_wire_format_and_kernel.md#45-ภาพ-921-652-b-ผ่าน-zenohtcp-ประมาณการ)**
+**เทียบกับประมาณการใน [ภาค 4 §4.5](04_wire_format_and_kernel.md#45-ภาพ-921-652-b-ผ่าน-zenohtcp-ประมาณการ)**
 - "ตัดเป็น FRAGMENT ราว 15 batch" **ตรง** (15 ต่อภาพทุกภาพ) แต่ batch ไม่ได้ยาว 65 535 B ตาม `batch_size` แต่ยาว 65 160 B = 45 × 1448 ซึ่งเท่ากับ 45 เท่าของ MSS ที่ใช้ timestamp option พอดี ทั้งที่เป็นการตัดของ Zenoh เอง สาเหตุที่ batch ถูกจำกัดที่ค่านี้ยังไม่ได้ไล่ใน source ของ zenoh 1.8.0 [K]
 - "ราว 637 segment" **ใกล้เคียง**: `OutSegs` ของผู้ส่งเฉลี่ย 643 ต่อภาพ ซึ่งนับรวม traffic อื่นของ netns ผู้ส่งด้วย จึงเป็นขอบบน
 - veth ไม่มี loss จึงไม่ได้ทดสอบข้อความเรื่องการส่งซ้ำ 1 segment ต่อ frame ที่หาย (`RetransSegs` = 0)
@@ -808,13 +808,13 @@ workload และตัวนับเหมือน §4.2 และ 4.4.2 (`i
 - `/dev/shm` ระหว่างรัน:
 
 ```
-fastdds_1f31487e5015077c      549 408 B   segment ของ participant (ภาค 2: 512 KiB + header)
+fastdds_1f31487e5015077c      549 408 B   segment ของ participant (ภาค 4: 512 KiB + header)
 fastdds_55f2d4e72058e46e      549 408 B
 fastdds_port7000 / 7001 / 7411 / 7413   52 400 B   port (ring buffer) ของแต่ละ locator
 sem.fastdds_port7000_mutex …             named semaphore
 ```
 
-- thread ของ Fast DDS (`ps -eLo comm`): `dds.udp.<port>`, `dds.shm.<port>`, `dds.ev.0`, `dds.asyn.0.*`, `dds.shm.wdog` ตรงกับภาค 2 §3.2 และพบเพิ่ม `dds.tls.request`, `dds.tls.replies` (type lookup service) ซึ่งภาค 2 ไม่ได้ระบุ
+- thread ของ Fast DDS (`ps -eLo comm`): `dds.udp.<port>`, `dds.shm.<port>`, `dds.ev.0`, `dds.asyn.0.*`, `dds.shm.wdog` ตรงกับภาค 4 §3.2 และพบเพิ่ม `dds.tls.request`, `dds.tls.replies` (type lookup service) ซึ่งภาค 4 ไม่ได้ระบุ
 
 วิธีทำซ้ำ: [§9.2](#92-การทดลองที่-16-run_experimentssh)
 
@@ -931,13 +931,13 @@ sem.fastdds_port7000_mutex …             named semaphore
 
 > วัดเมื่อ 2026-11-27 22:15–22:42 (+07) · สคริปต์ [`run_latency.sh`](../captures/scripts/run_latency.sh), [`lat_pub.py`](../captures/scripts/lat_pub.py), [`lat_sub.py`](../captures/scripts/lat_sub.py), [`analyze_latency.py`](../captures/scripts/analyze_latency.py) · ผลสรุป [`captures/results/latency_summary.json`](../captures/results/latency_summary.json), [`latency_summary.csv`](../captures/results/latency_summary.csv), ผลรายรอบ [`latency_runs.csv`](../captures/results/latency_runs.csv), สภาพแวดล้อม [`latency_env.txt`](../captures/results/latency_env.txt), การตรวจ transport [`latency_transport_check.txt`](../captures/results/latency_transport_check.txt) · ข้อมูลดิบ (CSV รายรอบ) อยู่ที่ `captures/scripts/out/latency/<config>/` ซึ่งไม่ได้ commit
 
-ภาค 2 §6 เป็นประมาณการล้วน หัวข้อนี้คือการวัดจริงครั้งแรกของชุดเอกสาร ทำตามแนวปฏิบัติใน[ภาค 2 §6.6](02_wire_format_and_kernel.md#66-template-การทดลอง-ตัวแปร-เครื่องมือ-และแนวปฏิบัติ) (ทำซ้ำ ≥ 30 รอบ, รายงาน p99) ทุกตัวเลขในหัวข้อนี้มาจากการรันครั้งเดียวที่ระบุข้างบน และหาได้ในไฟล์ผลที่อ้างไว้ [V]
+ภาค 4 §6 เป็นประมาณการล้วน หัวข้อนี้คือการวัดจริงครั้งแรกของชุดเอกสาร ทำตามแนวปฏิบัติใน[ภาค 4 §6.6](04_wire_format_and_kernel.md#66-template-การทดลอง-ตัวแปร-เครื่องมือ-และแนวปฏิบัติ) (ทำซ้ำ ≥ 30 รอบ, รายงาน p99) ทุกตัวเลขในหัวข้อนี้มาจากการรันครั้งเดียวที่ระบุข้างบน และหาได้ในไฟล์ผลที่อ้างไว้ [V]
 
 #### 7.1.1 สิ่งที่วัด และสิ่งที่ไม่ได้วัด
 
 - **ค่าที่วัดคือ application-level end-to-end latency ของ rclpy**: `t_pub` = `time.clock_gettime_ns(CLOCK_MONOTONIC)` ใน process ผู้ส่ง ก่อนเรียก `publish()` (หลังเขียนค่าลงใน message แล้ว) ถึง `t_recv` = นาฬิกาเดียวกันที่**คำสั่งแรกของ subscription callback** ใน process ผู้รับ ช่วงนี้รวมการแปลง message ของ Python เป็น C และ serialize ใน rclpy, rmw/Fast DDS, transport, kernel, การปลุก thread และ executor ของ rclpy ฝั่งรับ (`SingleThreadedExecutor.spin_once`) **จึงไม่ใช่ network latency** และ node ภาษา C++ (rclcpp) น่าจะได้ค่าต่ำกว่านี้ (ไม่ได้วัด)
 - **นาฬิกา**: container ทุกตัวใช้ kernel เดียวกันของ host และ Docker ไม่ได้แยก time namespace `CLOCK_MONOTONIC` ของผู้ส่งและผู้รับจึงเป็นนาฬิกาเดียวกัน ไม่ต้อง sync และไม่มี offset ผลวัดไม่มีค่าติดลบเลยสักค่า (`negative_latencies` = 0 ทุก config)
-- **ข้อมูลเสริม**: ผู้ส่งบันทึกเวลาที่ `publish()` ใช้ไป (จาก `t_pub` ถึงหลัง `publish()` คืนค่า) ไว้ใน `run_XX.pub.csv` เพื่อแยกว่า latency ส่วนไหนอยู่ฝั่งผู้ส่ง ฝั่งรับไม่ได้แยกช่วงย่อย (ต้องใช้ ros2_tracing/eBPF ตามแผนในภาค 2 §6.4 ยังไม่ได้ทำ)
+- **ข้อมูลเสริม**: ผู้ส่งบันทึกเวลาที่ `publish()` ใช้ไป (จาก `t_pub` ถึงหลัง `publish()` คืนค่า) ไว้ใน `run_XX.pub.csv` เพื่อแยกว่า latency ส่วนไหนอยู่ฝั่งผู้ส่ง ฝั่งรับไม่ได้แยกช่วงย่อย (ต้องใช้ ros2_tracing/eBPF ตามแผนในภาค 4 §6.4 ยังไม่ได้ทำ)
 
 #### 7.1.2 Setup
 
@@ -1008,13 +1008,13 @@ Config ที่วัด
 3. **ภาพข้าม container: ราว 7.5–7.8 ms และราวครึ่งหนึ่งอยู่ใน `publish()` ของผู้ส่ง** (3.7–3.9 ms) ซึ่งสอดคล้องกับ publish แบบ synchronous ของ Fast DDS ที่ส่ง 15 datagram ใน thread ผู้ส่ง และบน `veth` ฝั่ง RX ของ kernel มักทำงานต่อใน context ของผู้ส่ง (ข้อหลังเป็น [K] ไม่ได้ตรวจด้วย trace)
 4. **`RcvbufErrors` กับ tail**: rcvbuf ค่าเริ่มต้นทำให้มี `RcvbufErrors` ทุกรอบ (3–7 ต่อรอบ) แต่ผลที่เห็นกระจุกอยู่ที่**ภาพแรกของแต่ละรอบ**: BEST_EFFORT เสียภาพ seq 0 ทุกรอบและไม่เสียภาพอื่นเลย (`missing` = `[0]` ใน 30/30 รอบ), RELIABLE ได้ seq 0 ครบแต่ใช้ 22.2 ms (median) เทียบกับ 9.3 ms เมื่อขยาย rcvbuf ซึ่งเข้ากับการส่ง fragment ซ้ำหลัง NACK_FRAG แบบ §4.1 (การโยงว่าตัวนับทั้งหมดมาจากภาพแรกเป็นการอนุมานจากสองข้อนี้ ไม่ได้ capture ในการทดลองนี้) **หลังช่วง warm-up** rcvbuf ใหญ่ลด p99 ลงเพียงเล็กน้อย (8.15 [8.03–8.26] เทียบกับ 8.28 [8.15–8.39] ms, CI ซ้อนกันบางส่วน) และ max (9.40 เทียบกับ 15.89 ms) ที่อัตรา 10 Hz และระบบว่าง ภาพที่ตามมาจึงแทบไม่ถูกทิ้ง ซึ่งตรงกับ sweep ใน §4.2 ของวันเดียวกัน (ที่ rcvbuf ค่าเริ่มต้นภาพที่หายคือภาพแรก `f0` ของแต่ละ run) ส่วนตัวเลข 35% ใน §4.2.1 เป็นผลของรอบ 2026-11-24 เท่านั้น
 5. **ภาพใน container เดียวกัน (SHM) ไม่ได้เร็วกว่าเสมอ และเป็น bimodal** แต่ละภาพใช้ราว 5 ms หรือราว 15–16 ms (48.6% ของ sample > 10 ms, median รายรอบ 17/30 รอบ > 10 ms) สองโหมดสลับกันภายในรอบเดียวกัน CI ของ median จึงกว้างผิดปกติ (5.10–15.47 ms) และค่า median เดี่ยวไม่ควรใช้แทน config นี้ ภาพ 921 648 B ใหญ่กว่า SHM segment ค่าเริ่มต้น (549 408 B ที่เห็นใน `/dev/shm`) สาเหตุของโหมด ~10 ms ที่เพิ่มมา**ยังไม่ได้ตรวจ** (สมมติฐาน: การรอ buffer ของ SHM ว่าง หรือ fallback/timeout ภายใน transport) [K] การเรียก `publish()` ใช้เพียง 1.01 ms ส่วนที่เพิ่มจึงอยู่หลังการเรียก publish
-6. เทียบกับประมาณการในภาค 2 §6 ดูตารางเปรียบเทียบใน[ภาค 2 §6](02_wire_format_and_kernel.md#6-แบบจำลอง-latency--cpu--memory-bandwidth)
+6. เทียบกับประมาณการในภาค 4 §6 ดูตารางเปรียบเทียบใน[ภาค 4 §6](04_wire_format_and_kernel.md#6-แบบจำลอง-latency--cpu--memory-bandwidth)
 
 #### 7.1.6 ข้อจำกัด
 
 - วัดผ่าน rclpy: ค่าที่ได้รวมค่าใช้จ่ายของ Python ทั้งสองฝั่ง ใช้เป็นขอบบนของสิ่งที่ rmw/transport ทำได้ ไม่ใช่ค่าของ C++ node
-- `veth` + bridge ไม่ใช่ NIC จริง ไม่มีเวลาบนสาย 1 GbE, interrupt coalescing หรือ driver (r8169) ซึ่งภาค 2 §6.2 ประมาณว่าเป็นส่วนใหญ่ของ latency ภาพข้ามเครื่อง
-- ผู้ส่ง ผู้รับ และ kernel ทั้งหมดใช้ CPU ชุดเดียวกัน ไม่ได้ pin core, ไม่ได้ isolate, governor `powersave`, kernel ไม่ใช่ RT (ภาค 2 §6.6 แนะนำ `performance` + `isolcpus` แต่การทดลองนี้ห้ามเปลี่ยนค่าของ host)
+- `veth` + bridge ไม่ใช่ NIC จริง ไม่มีเวลาบนสาย 1 GbE, interrupt coalescing หรือ driver (r8169) ซึ่งภาค 4 §6.2 ประมาณว่าเป็นส่วนใหญ่ของ latency ภาพข้ามเครื่อง
+- ผู้ส่ง ผู้รับ และ kernel ทั้งหมดใช้ CPU ชุดเดียวกัน ไม่ได้ pin core, ไม่ได้ isolate, governor `powersave`, kernel ไม่ใช่ RT (ภาค 4 §6.6 แนะนำ `performance` + `isolcpus` แต่การทดลองนี้ห้ามเปลี่ยนค่าของ host)
 - ทุก config วัดในช่วงเวลาเดียวต่อเนื่องกัน (ครั้งเดียว) ยังไม่ได้ทำซ้ำข้ามวัน/หลัง reboot ความแปรปรวนระหว่างรอบดูได้จากคอลัมน์ median รายรอบ
 - แต่ละรอบสั้น (4 s สำหรับ `small`, 5 s สำหรับ `image`) และเริ่มจาก process ใหม่ ผลของ cold cache/การจองหน่วยความจำครั้งแรกถูกตัดออกด้วยกฎ warm-up เท่านั้น
 - p99.9 ของ `image` ไม่รายงานเพราะ n = 1 200 ไม่พอ; max เป็นค่าเดี่ยวและไม่มี CI
@@ -1024,7 +1024,7 @@ Config ที่วัด
 
 ### 7.2 trace หนึ่ง sample ข้ามชั้น (การทดลองที่ 17)
 
-> ทดลอง 2026-11-27 (kernel 7.0.0-44, image `lyrical-wire:exp-extra`) · script [`run_trace.sh`](../captures/scripts/run_trace.sh) + [`trace_analyze.py`](../captures/scripts/trace_analyze.py) + [`clock_offset.py`](../captures/scripts/clock_offset.py) · ผล [`trace_one_sample.csv`](../captures/results/trace_one_sample.csv), [`trace_stage_stats.csv`](../captures/results/trace_stage_stats.csv), [`trace_env.txt`](../captures/results/trace_env.txt), [`trace_babeltrace_excerpt.txt`](../captures/results/trace_babeltrace_excerpt.txt) · สถานะนาฬิกาและ NIC ของเครื่อง [`trace_host_clock_state.txt`](../captures/results/trace_host_clock_state.txt) · ทุกตัวเลขในหัวข้อนี้มาจากไฟล์เหล่านี้ [V] · ระเบียบวิธีวัด (นาฬิกาของแต่ละเครื่องมือ, clock sync ข้ามเครื่อง) อยู่ใน[ภาค 2 §6.5](02_wire_format_and_kernel.md#65-ระเบียบวิธีวัด-clock-sync-และ-trace-จริงหนึ่ง-sample) การเทียบกับแบบจำลอง latency ของภาค 2 อยู่ใน 7.2.4
+> ทดลอง 2026-11-27 (kernel 7.0.0-44, image `lyrical-wire:exp-extra`) · script [`run_trace.sh`](../captures/scripts/run_trace.sh) + [`trace_analyze.py`](../captures/scripts/trace_analyze.py) + [`clock_offset.py`](../captures/scripts/clock_offset.py) · ผล [`trace_one_sample.csv`](../captures/results/trace_one_sample.csv), [`trace_stage_stats.csv`](../captures/results/trace_stage_stats.csv), [`trace_env.txt`](../captures/results/trace_env.txt), [`trace_babeltrace_excerpt.txt`](../captures/results/trace_babeltrace_excerpt.txt) · สถานะนาฬิกาและ NIC ของเครื่อง [`trace_host_clock_state.txt`](../captures/results/trace_host_clock_state.txt) · ทุกตัวเลขในหัวข้อนี้มาจากไฟล์เหล่านี้ [V] · ระเบียบวิธีวัด (นาฬิกาของแต่ละเครื่องมือ, clock sync ข้ามเครื่อง) อยู่ใน[ภาค 4 §6.5](04_wire_format_and_kernel.md#65-ระเบียบวิธีวัด-clock-sync-และ-trace-จริงหนึ่ง-sample) การเทียบกับแบบจำลอง latency ของภาค 4 อยู่ใน 7.2.4
 
 เป้าหมาย: ตามข้อความเดียว (`"Hello World: 10"`) ตั้งแต่ `rclcpp::Publisher::publish()` ถึงจบ callback ของผู้รับ โดยใช้เฉพาะเครื่องมือที่ไม่ต้องใช้สิทธิ์บน host คือ ros2_tracing (LTTng-UST, userspace เท่านั้น) ใน container ทั้งสองตัว และ tcpdump บน `eth0` ของทั้งสองตัวพร้อมกัน
 
@@ -1100,24 +1100,24 @@ Config ที่วัด
 3. `rmw_take` ของ `/chatter` เกิดบน thread หลักของ listener (thread เดียวกับ `callback_start`, ต่อจาก `rclcpp_executor_execute`) ไม่ใช่บน thread รับของ Fast DDS ช่วง "frame ที่ B → `rmw_take`" จึงรวมทั้งการรับใน kernel, การปลุก thread รับของ Fast DDS, การ parse RTPS, การแจ้ง executor และการปลุก executor ไว้ด้วยกัน
 4. end-to-end ของ C++ ใน run นี้ (median 404 µs) ต่ำกว่า `small_cross` ของ rclpy ใน[§7.1](#71-latency-end-to-end-ที่วัดจริงด้วย-rclpy-การทดลองที่-8) (median 754 µs) แต่ทั้งสองต่างกันหลายอย่าง (ภาษา, อัตรา 1 Hz เทียบ 100 Hz, ขนาดข้อความ, tracing) จึงไม่ใช่การเทียบผลของภาษาอย่างเดียว
 
-#### 7.2.4 เทียบกับแบบจำลอง latency ของภาค 2 §6.1
+#### 7.2.4 เทียบกับแบบจำลอง latency ของภาค 4 §6.1
 
-ตารางนี้เทียบประมาณการรายแถวของ[ภาค 2 §6.1](02_wire_format_and_kernel.md#61-ข้อความเล็ก-cdr--100-b-frame--206282-b-ตาม-build) (1 GbE, r8169) กับช่วงที่วัดได้ใน 7.2.3 ข้อจำกัดของการเทียบอยู่ใน 7.2.5
+ตารางนี้เทียบประมาณการรายแถวของ[ภาค 4 §6.1](04_wire_format_and_kernel.md#61-ข้อความเล็ก-cdr--100-b-frame--206282-b-ตาม-build) (1 GbE, r8169) กับช่วงที่วัดได้ใน 7.2.3 ข้อจำกัดของการเทียบอยู่ใน 7.2.5
 
-| แถวของภาค 2 §6.1 | ประมาณการ | สิ่งที่วัดได้ในการทดลองที่ 17 (median, min–max) | สรุป |
+| แถวของภาค 4 §6.1 | ประมาณการ | สิ่งที่วัดได้ในการทดลองที่ 17 (median, min–max) | สรุป |
 |---|---|---|---|
-| 1 serialize (`rclcpp_publish` → `rmw_publish`) | 0.1–0.5 µs | 2.4 µs (ผลรวม median สามช่วง; sample 10: 0.93 µs) | สูงกว่าเล็กน้อย แต่ช่วงนี้**อาจไม่มี serialize อยู่เลย**: ใน `rmw_fastrtps` การ serialize น่าจะเกิดใน `DataWriter::write` หลัง tracepoint `rmw_publish` [K: ยังไม่ได้ตรวจ source] ถ้าเป็นเช่นนั้น คอลัมน์ "วัดด้วย" ของแถว 1 ในภาค 2 §6.1 ควรแก้ |
+| 1 serialize (`rclcpp_publish` → `rmw_publish`) | 0.1–0.5 µs | 2.4 µs (ผลรวม median สามช่วง; sample 10: 0.93 µs) | สูงกว่าเล็กน้อย แต่ช่วงนี้**อาจไม่มี serialize อยู่เลย**: ใน `rmw_fastrtps` การ serialize น่าจะเกิดใน `DataWriter::write` หลัง tracepoint `rmw_publish` [K: ยังไม่ได้ตรวจ source] ถ้าเป็นเช่นนั้น คอลัมน์ "วัดด้วย" ของแถว 1 ในภาค 4 §6.1 ควรแก้ |
 | 2–4 writer + `setsockopt` + `sendmsg` ถึง driver | 2.2–8.5 µs | `rmw_publish` → frame ที่ tap ของ A: 113.9 µs (37.6–141.1) | **ขัดกับประมาณการราว 1 ลำดับขนาด** แยกไม่ได้ว่าเวลาอยู่ที่ Fast DDS (serialize, history, statistics ของ build `.deb`) หรือที่ kernel เพราะไม่มี syscall tracepoint ข้อสันนิษฐานที่ต้องทดสอบ: การตื่นจาก idle ที่ 1 Hz กับ governor `powersave`, งานของ statistics module ต่อ send, overhead ของ tracing |
 | 5 สาย + switch | 2–2.5 µs + store-and-forward | veth + bridge: 20.3 µs (7.3–32.0) | **เทียบกันไม่ได้**: veth ไม่มีสาย ช่วงนี้คืองานของ kernel (backlog + bridge) |
 | 6–9 IRQ/softirq + ปลุก `dds.udp.*` + `recvmsg`/parse + ปลุก executor | 7–130 µs | frame ที่ tap ของ B → `rmw_take`: 258.0 µs (84.2–331.7) | **สูงกว่าขอบบน** ทั้งที่ veth ไม่มี IRQ coalescing (แถว 6 ควรเล็กกว่าบน r8169) ช่วงนี้ยังรวม take + deserialize ด้วยเพราะ `rmw_take` ถูกบันทึกหลัง take เสร็จ แยกต่อไม่ได้หากไม่มี `sched:*`/`sock:*` |
 | 10 take + deserialize (`rmw_take` → `callback_start`) | 0.5–2 µs | 7.3 µs (ผลรวม median สามช่วง) | สูงกว่า และ deserialize ส่วนใหญ่น่าจะอยู่ก่อน `rmw_take` แล้ว (ดูแถวบน) |
 | รวม `rclcpp_publish` → `callback_start` | 15–150 µs | 404.3 µs (131.9–481.0) | สูงกว่าขอบบนราว 2.7 เท่า แต่ต่ำกว่าผล rclpy `small_cross` (754 µs, §7.1.3) |
 
-ข้อสรุป: บนเครื่องนี้ **ชั้นที่ ros2_tracing เห็นข้างใน (rclcpp/rcl/rmw ทั้งสองฝั่ง) รวมกันราว 10 µs** ส่วนเวลาที่เหลือกว่า 90% อยู่ในสองช่วงที่ต้องใช้ kernel tracing จึงจะแยกได้ ข้อสรุปของ[ภาค 2 §6.1](02_wire_format_and_kernel.md#61-ข้อความเล็ก-cdr--100-b-frame--206282-b-ตาม-build) ที่ว่า "wakeup และ coalescing กินสัดส่วนมากที่สุด" **ยังไม่ได้รับการยืนยันหรือปฏิเสธ** ผลวัดบอกได้เพียงว่าช่วงที่รวม wakeup อยู่ใหญ่ที่สุด และตัวเลขทั้งหมดของภาค 2 §6.1 ต่ำกว่าที่เห็นบนเครื่องนี้
+ข้อสรุป: บนเครื่องนี้ **ชั้นที่ ros2_tracing เห็นข้างใน (rclcpp/rcl/rmw ทั้งสองฝั่ง) รวมกันราว 10 µs** ส่วนเวลาที่เหลือกว่า 90% อยู่ในสองช่วงที่ต้องใช้ kernel tracing จึงจะแยกได้ ข้อสรุปของ[ภาค 4 §6.1](04_wire_format_and_kernel.md#61-ข้อความเล็ก-cdr--100-b-frame--206282-b-ตาม-build) ที่ว่า "wakeup และ coalescing กินสัดส่วนมากที่สุด" **ยังไม่ได้รับการยืนยันหรือปฏิเสธ** ผลวัดบอกได้เพียงว่าช่วงที่รวม wakeup อยู่ใหญ่ที่สุด และตัวเลขทั้งหมดของภาค 4 §6.1 ต่ำกว่าที่เห็นบนเครื่องนี้
 
 #### 7.2.5 ข้อจำกัด
 
-- **ชั้น kernel มองไม่เห็น:** `udp_sendmsg` → `dev_queue_xmit`, softirq/backlog, `sk_data_ready`, การปลุก thread รับและ executor (แถว 2–4 และ 6–9 ของ[ภาค 2 §6.1](02_wire_format_and_kernel.md#61-ข้อความเล็ก-cdr--100-b-frame--206282-b-ตาม-build)) ต้องใช้ kernel tracing ซึ่งเครื่องนี้ปิดไว้สำหรับผู้ใช้ทั่วไป [V: `kernel.perf_event_paranoid` = 4, `kernel.unprivileged_bpf_disabled` = 2, tracefs อ่านไม่ได้, ไม่มี LTTng kernel module สำหรับ 7.0.0-44 ใน `trace_env.txt`] เงื่อนไขบน host และคำสั่งที่ต้องใช้อยู่ใน[ภาค 2 §6.5](02_wire_format_and_kernel.md#65-ระเบียบวิธีวัด-clock-sync-และ-trace-จริงหนึ่ง-sample)
+- **ชั้น kernel มองไม่เห็น:** `udp_sendmsg` → `dev_queue_xmit`, softirq/backlog, `sk_data_ready`, การปลุก thread รับและ executor (แถว 2–4 และ 6–9 ของ[ภาค 4 §6.1](04_wire_format_and_kernel.md#61-ข้อความเล็ก-cdr--100-b-frame--206282-b-ตาม-build)) ต้องใช้ kernel tracing ซึ่งเครื่องนี้ปิดไว้สำหรับผู้ใช้ทั่วไป [V: `kernel.perf_event_paranoid` = 4, `kernel.unprivileged_bpf_disabled` = 2, tracefs อ่านไม่ได้, ไม่มี LTTng kernel module สำหรับ 7.0.0-44 ใน `trace_env.txt`] เงื่อนไขบน host และคำสั่งที่ต้องใช้อยู่ใน[ภาค 4 §6.5](04_wire_format_and_kernel.md#65-ระเบียบวิธีวัด-clock-sync-และ-trace-จริงหนึ่ง-sample)
 - **timestamp ของ tcpdump** เป็นเวลาที่ packet ผ่าน tap (`dev_queue_xmit_nit` ฝั่งส่ง, ทางรับของ `eth0` ฝั่งรับ) [K] ไม่ใช่เวลาที่ออกจาก/เข้าสู่ NIC และบน veth ไม่มี hardware timestamp
 - **overhead ของ tracing** ไม่ได้วัด (ไม่มีแขนที่ปิด tracing) และ tcpdump ทั้งสองฝั่งเพิ่มงานใน softirq
 - **อัตรา 1 Hz** ของ talker ทำให้ CPU ว่างระหว่าง sample (governor `powersave`) ผลจึงรวมการตื่นจาก idle ข้อความที่ส่งถี่กว่านี้อาจได้ช่วงที่สั้นกว่า (ยังไม่ได้วัด)
@@ -1158,7 +1158,7 @@ Config ที่วัด
 7. `uname -a`, image ID ของ `lyrical-wire:exp` (หรือรายการ package ถ้าติดตั้ง native) ให้ตรงกันทั้ง 2 เครื่อง: ใช้ image เดียวกันด้วย `docker save | docker load` หรือ build จาก Dockerfile ที่ตรึง digest
 8. firewall และ multicast: ปิดหรือเปิด UDP 7400–7500 (domain 0) ทั้ง 2 ทาง, ตรวจว่า multicast 239.255.0.1 ผ่าน switch/AP ได้ (`tcpdump -i <if> host 239.255.0.1` ขณะ SPDP ทำงาน) ถ้าไม่ผ่านให้ใช้ `--peer <ip ของอีกเครื่อง>` (ตั้ง `ROS_STATIC_PEERS`)
 9. `ROS_DOMAIN_ID` เดียวกันทั้ง 2 เครื่อง และไม่ซ้ำกับ ROS อื่นใน LAN (ถ้าไม่ใช่ 0 ต้องแก้ `port=` ของ `rcvbuf_sweep.py row` เป็น `7400 + 250×domain + 11`)
-10. เวลา: สำหรับการวัด latency ต้อง sync นาฬิกา (chrony หรือ PTP) และรายงานขอบเขต offset คู่กับผลตามระเบียบวิธีใน[ภาค 2 §6.5](02_wire_format_and_kernel.md#65-ระเบียบวิธีวัด-clock-sync-และ-trace-จริงหนึ่ง-sample) ผล latency ที่น้อยกว่าขอบเขตนี้ตีความไม่ได้ การทดลองการสูญหายใน §4.2 ไม่ต้องใช้นาฬิกาที่ sync สำหรับ latency ใช้ `lat_pub.py`/`lat_sub.py` ชุดเดิมกับ `--clock realtime` (รายละเอียดใน `run_latency.sh --help`) ยังไม่ได้ทำ เป็นเพียงแผน
+10. เวลา: สำหรับการวัด latency ต้อง sync นาฬิกา (chrony หรือ PTP) และรายงานขอบเขต offset คู่กับผลตามระเบียบวิธีใน[ภาค 4 §6.5](04_wire_format_and_kernel.md#65-ระเบียบวิธีวัด-clock-sync-และ-trace-จริงหนึ่ง-sample) ผล latency ที่น้อยกว่าขอบเขตนี้ตีความไม่ได้ การทดลองการสูญหายใน §4.2 ไม่ต้องใช้นาฬิกาที่ sync สำหรับ latency ใช้ `lat_pub.py`/`lat_sub.py` ชุดเดิมกับ `--clock realtime` (รายละเอียดใน `run_latency.sh --help`) ยังไม่ได้ทำ เป็นเพียงแผน
 
 **ข. รันอะไร**
 
@@ -1197,15 +1197,15 @@ Config ที่วัด
 2. **ภาพ 640×480:** เพิ่มแขน `connext` ใน `run_rcvbuf_sweep.sh` แบบเดียวกับแขน `cyclone` (env อย่างเดียว) แล้วรันด้วย `run_tuning.sh` ภายใต้ `none` และ `tbf1g`, BE/REL สิ่งที่ต้องดู: ขนาด DATA_FRAG และจำนวน IP fragment ต่อ datagram (ค่า default `message_size_max` ของ UDPv4 transport ของ Connext), `SO_RCVBUF` ที่ได้จริง (`ss -uamn`), `RcvbufErrors`, ภาพที่ได้รับ และ NACK_FRAG/ส่งซ้ำ
 3. **tuning:** property `dds.transport.UDPv4.builtin.parent.message_size_max`, `...recv_socket_buffer_size`, `...send_socket_buffer_size` และ flow controller ของ DataWriter (`publish_mode` + `FlowController`) ผ่าน XML QoS profile (`NDDS_QOS_PROFILES`) [K: ชื่อ property จากเอกสาร RTI ยังไม่ได้ตรวจกับ library จริง]
 
-### 8.4 ประเด็นที่ยังเปิดอยู่: ผลที่เอกสารภาค 1–2 ยังไม่ได้ระบุ
+### 8.4 ประเด็นที่ยังเปิดอยู่: ผลที่เอกสารภาค 1 และภาค 4 ยังไม่ได้ระบุ
 
-ผลการทดลองที่แก้เอกสารภาค 1–2 แล้ว (frame ตัวอย่าง 198 B แทน 122 B, type `example_interfaces`, RTPS 2.3 ใน `.deb`, `sampleSize` 921 648 B) ไม่อยู่ในรายการนี้ ผลของ receive buffer รวมอยู่ใน[§4.2](#42-receive-buffer-ตัดสินว่าภาพจะรอดหรือไม่-การทดลองที่-57)
+ผลการทดลองที่แก้เอกสารภาค 1 และภาค 4 แล้ว (frame ตัวอย่าง 198 B แทน 122 B, type `example_interfaces`, RTPS 2.3 ใน `.deb`, `sampleSize` 921 648 B) ไม่อยู่ในรายการนี้ ผลของ receive buffer รวมอยู่ใน[§4.2](#42-receive-buffer-ตัดสินว่าภาพจะรอดหรือไม่-การทดลองที่-57)
 
 | เรื่อง | ผลจากการทดลอง | สถานะ |
 |---|---|---|
-| topic ของ message ที่มี `uint8[]` | `rmw_fastrtps_cpp` สร้าง DDS topic `rt/<topic>/_buf_cpu` เพิ่ม ([§4.1](#41-ภาพ-640480-rgb8-แบบ-reliable-การทดลองที่-2)) | ภาค 2 §4.3 ระบุเฉพาะ key `/_buf_cpu` ของ rmw_zenoh ยังไม่ได้ระบุฝั่ง Fast DDS |
-| `ros_discovery_info` | reader ใช้ UDP port 7000 ([§2.1](#21-fast-dds-ค่าเริ่มต้น-หนึ่ง-sample-ของ-talker-การทดลองที่-1)) | ยังไม่ได้เพิ่มในภาค 2 §1.4 และสาเหตุในโค้ดยังไม่ได้ไล่ [K] |
-| ข้อมูลที่ SPDP เปิดเผย | ชื่อผู้ใช้และ PID ของ process ([§2.1](#21-fast-dds-ค่าเริ่มต้น-หนึ่ง-sample-ของ-talker-การทดลองที่-1)) และยังเปิดเผยแม้เปิด SROS2 ([§2.4.3](#243-หนึ่ง-sample-บนสาย-v-99-sample-ทุกรอบ-func)) | ภาค 2 §1.2 นับ property เหล่านี้ในขนาด `DATA(p)` แต่ไม่ได้ระบุผลด้าน privacy |
+| topic ของ message ที่มี `uint8[]` | `rmw_fastrtps_cpp` สร้าง DDS topic `rt/<topic>/_buf_cpu` เพิ่ม ([§4.1](#41-ภาพ-640480-rgb8-แบบ-reliable-การทดลองที่-2)) | ภาค 4 §4.3 ระบุเฉพาะ key `/_buf_cpu` ของ rmw_zenoh ยังไม่ได้ระบุฝั่ง Fast DDS |
+| `ros_discovery_info` | reader ใช้ UDP port 7000 ([§2.1](#21-fast-dds-ค่าเริ่มต้น-หนึ่ง-sample-ของ-talker-การทดลองที่-1)) | ยังไม่ได้เพิ่มในภาค 4 §1.4 และสาเหตุในโค้ดยังไม่ได้ไล่ [K] |
+| ข้อมูลที่ SPDP เปิดเผย | ชื่อผู้ใช้และ PID ของ process ([§2.1](#21-fast-dds-ค่าเริ่มต้น-หนึ่ง-sample-ของ-talker-การทดลองที่-1)) และยังเปิดเผยแม้เปิด SROS2 ([§2.4.3](#243-หนึ่ง-sample-บนสาย-v-99-sample-ทุกรอบ-func)) | ภาค 4 §1.2 นับ property เหล่านี้ในขนาด `DATA(p)` แต่ไม่ได้ระบุผลด้าน privacy |
 
 ---
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Experiment 16 (docs/03 section 18, docs/02 section 1.6): how ROS 2 QoS shows up on the wire.
+# Experiment 16 (docs/03 section 3, docs/04 section 1.6): how ROS 2 QoS shows up on the wire.
 # Two containers on the Docker network qosnet (172.21.0.0/16): q_pub (172.21.0.3) runs
 # qos_pub.py, q_sub (172.21.0.2) runs qos_sub.py and tcpdump -i eth0 udp. Default RMW
 # (rmw_fastrtps_cpp, Fast DDS 3.6.2) over UDPv4 (separate containers, so no SHM).

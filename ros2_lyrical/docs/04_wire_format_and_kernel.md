@@ -1,6 +1,6 @@
-# ROS 2 Lyrical Luth: Network Stack เชิงลึก ภาค 2 (wire format, reliability, Fast DDS internals, Zenoh framing, kernel accounting, latency budget)
+# ROS 2 Lyrical Luth: Network Stack เชิงลึก ภาค 4 (wire format, reliability, Fast DDS internals, Zenoh framing, kernel accounting, latency budget)
 
-> **ลำดับการอ่าน:** ขั้นที่ 7–8 จาก 8 ([ดูทั้งหมด](../README.md#ลำดับการอ่าน)) · ก่อนหน้า: [ภาค 3](03_wire_experiments.md) · จบที่หัวข้อวิจัย [§7](#7-ทิศทางวิจัยที่ตามมาโดยตรงจากหัวข้อ-16)
+> **ลำดับการอ่าน:** ขั้นที่ 7–8 จาก 8 ([ดูทั้งหมด](../README.md#ลำดับการอ่าน)) · ก่อนหน้า: [ภาค 3](03_wire_experiments.md) · ถัดไป: ไม่มี (ภาคสุดท้าย) · จบที่หัวข้อวิจัย [§7](#7-ทิศทางวิจัยที่ตามมาโดยตรงจากหัวข้อ-16)
 
 > เอกสารต่อยอดจาก `01_network_stack_deep_dive.md` (ต่อไปเรียกว่า "ภาค 1") ไม่ทำซ้ำเนื้อหาเดิม
 > ร่างโดย Claude Fable 5.2 แล้วตรวจทานและแก้ไขโดย Claude Opus 5.5 · สถานะ ณ 2026-11-24 · เครื่องที่ใช้ตรวจ: Ubuntu 26.04.1, Linux 7.0.0-43-generic, NIC `r8169` (RTL8168h), CPU Intel i3-12100
@@ -17,7 +17,7 @@
 
 **พื้นฐานที่ควรมี** ภาค 1 §3–§5 และภาค 3 §2, §4.1–§4.2 และ §5.1 (การทดลองที่ 1–6 ตามลำดับการอ่านใน README) · bitmap/bit flag และ little-endian · อ่าน C struct ได้ · ใช้ Wireshark หรือ tshark เบื้องต้น
 
-แบบฝึกหัด: [exercises.md ภาค 2](exercises.md#ภาค-2) · คำศัพท์: [glossary.md](glossary.md) · สรุปย่อหนึ่งหน้า: [cheatsheet.md](cheatsheet.md)
+แบบฝึกหัด: [exercises.md ภาค 4](exercises.md#ภาค-4) · คำศัพท์: [glossary.md](glossary.md) · สรุปย่อหนึ่งหน้า: [cheatsheet.md](cheatsheet.md)
 
 ## 0. วิธีอ่านเอกสารนี้
 
@@ -190,7 +190,7 @@ QoS ของ ROS 2 ไปถึงสายได้ 2 ทาง: (1) เป็
 |---|---|---|---|---|---|
 | durability | `0x001d` | ทุก `DATA(w)` และ `DATA(r)` รวม VOLATILE | u32 kind: 0 VOLATILE, 1 TRANSIENT_LOCAL | TRANSIENT_LOCAL: writer ส่ง sample ที่ยังอยู่ใน history ซ้ำให้ reader ที่มาทีหลัง (DATA + INFO_TS เดิม) | [V: `tl_d10` frame 43 (w), 26 (r); `vol_d10` frame 42] |
 | reliability | `0x001a` | `DATA(r)` ทุกตัว (RELIABLE); `DATA(w)` **เฉพาะเมื่อ BEST_EFFORT** (RELIABLE เป็น default ของ writer จึงไม่ส่ง) | u32 kind (1 BEST_EFFORT, 2 RELIABLE) + `max_blocking_time` Duration_t 8 B (ค่าที่เห็น 0.1 s ทุกตัว) | RELIABLE: HEARTBEAT/ACKNACK; BEST_EFFORT: ไม่มี | [V: `mm_rel` frame 35 (w BEST_EFFORT), 42 (r RELIABLE); `tl_d10` frame 43 ไม่มี PID นี้] |
-| history | `0x0040` | **เฉพาะเมื่อไม่ใช่ KEEP_LAST 1** (default ของ DDS) | u32 kind (0 KEEP_LAST, 1 KEEP_ALL) + i32 depth (KEEP_ALL ยังส่ง depth 10 ของ rclpy ไปด้วย) | ไม่มี traffic ของตัวเอง แต่กำหนดว่า SN ใดยังส่งซ้ำได้ (ดู[ภาค 3 §3.2](03_wire_experiments.md#32-transient_local-สิ่งที่ส่งซ้ำให้-reader-ที่มาทีหลัง) และ[§3.3](03_wire_experiments.md#33-history-depth-ตอนมี-packet-loss-gap)) | [V: `tl_d10` frame 43 = KEEP_LAST 10; `tl_all` frame 43 = KEEP_ALL depth 10; `tl_d1` frame 42 ไม่มี PID นี้] |
+| history | `0x0040` | **เฉพาะเมื่อไม่ใช่ KEEP_LAST 1** (default ของ DDS) | u32 kind (0 KEEP_LAST, 1 KEEP_ALL) + i32 depth (KEEP_ALL ยังส่ง depth 10 ของ rclpy ไปด้วย) | ไม่มี traffic ของตัวเอง แต่กำหนดว่า SN ใดยังส่งซ้ำได้ (ดู[ภาค 3 §3.2](03_wire_experiments.md#32-transient_local-สิ่งที่ส่งซ้ำให้-reader-ที่มาทีหลัง) และ[ภาค 3 §3.3](03_wire_experiments.md#33-history-depth-ตอนมี-packet-loss-gap)) | [V: `tl_d10` frame 43 = KEEP_LAST 10; `tl_all` frame 43 = KEEP_ALL depth 10; `tl_d1` frame 42 ไม่มี PID นี้] |
 | resource limits | `0x0041` | ไม่พบใน capture ใดเลย (rclpy ไม่ได้ตั้ง แม้แต่ KEEP_ALL) | 3 × i32 | - | [V: ไม่มีใน 11 capture] |
 | liveliness | `0x001b` | เมื่อไม่ใช่ default (rclpy `SYSTEM_DEFAULT` = ไม่ส่ง) | u32 kind (0 AUTOMATIC, 1 MANUAL_BY_PARTICIPANT, 2 MANUAL_BY_TOPIC) + lease Duration_t | AUTOMATIC: `DATA(m)` จาก builtin writer `00.02.00.c2` ทุก 1.000 s ที่ lease 1.5 s; MANUAL_BY_TOPIC: HEARTBEAT ที่ตั้ง flag L ต่อการ assert 1 ครั้ง | [V: `live_auto` frame 24, `live_man` frame 35] |
 | deadline | `0x0023` | เมื่อไม่ใช่ infinite ทั้ง w และ r | Duration_t | ไม่มี (ตรวจที่ปลายทั้งสองเอง) | [V: `dl_ls` frame 24, 44] |
@@ -962,7 +962,7 @@ kernel tracepoint ในตาราง [V: `__traceiter_net_dev_xmit`, `netif_r
 
 #### ฉ. trace จริงหนึ่ง sample (การทดลองที่ 17) เทียบกับ §6.1
 
-trace หนึ่ง sample ข้ามชั้นโดยไม่ใช้สิทธิ์ host (LTTng-UST ใน container + tcpdump สองฝั่ง จับคู่ด้วย source timestamp) อยู่ใน[ภาค 3 §7.2](03_wire_experiments.md#72-trace-หนึ่ง-sample-ข้ามชั้น-การทดลองที่-17) และตารางเทียบรายแถวกับ §6.1 อยู่ใน[ภาค 3 §7.2.4](03_wire_experiments.md#724-เทียบกับแบบจำลอง-latency-ของภาค-2-61) โดยย่อ: ชั้น rclcpp/rcl/rmw ที่ ros2_tracing เห็นรวมกันราว 10 µs ส่วนเวลาที่เหลือกว่า 90% อยู่ในสองช่วงที่ต้องใช้ kernel tracing ข้อสรุปของ §6.1 เรื่อง wakeup และ coalescing จึงยังไม่ได้รับการยืนยันหรือปฏิเสธ
+trace หนึ่ง sample ข้ามชั้นโดยไม่ใช้สิทธิ์ host (LTTng-UST ใน container + tcpdump สองฝั่ง จับคู่ด้วย source timestamp) อยู่ใน[ภาค 3 §7.2](03_wire_experiments.md#72-trace-หนึ่ง-sample-ข้ามชั้น-การทดลองที่-17) และตารางเทียบรายแถวกับ §6.1 อยู่ใน[ภาค 3 §7.2.4](03_wire_experiments.md#724-เทียบกับแบบจำลอง-latency-ของภาค-4-61) โดยย่อ: ชั้น rclcpp/rcl/rmw ที่ ros2_tracing เห็นรวมกันราว 10 µs ส่วนเวลาที่เหลือกว่า 90% อยู่ในสองช่วงที่ต้องใช้ kernel tracing ข้อสรุปของ §6.1 เรื่อง wakeup และ coalescing จึงยังไม่ได้รับการยืนยันหรือปฏิเสธ
 
 #### ช. ช่วงที่ยังไม่ได้สังเกต และเงื่อนไขบน host (protocol)
 
@@ -1176,7 +1176,7 @@ export ZENOH_CONFIG_OVERRIDE='transport/shared_memory/enabled=true'
 
 ## 8. ประเด็นที่ยังเปิดอยู่
 
-ข้อขัดกับภาค 1 ที่เคยรวบรวมไว้ในหัวข้อนี้ (10 ข้อ) แก้ในภาค 1 ครบแล้ว (ข้อความที่แก้ส่วนใหญ่ติดป้าย "แก้ไข 2026-11-24 ตามภาค 2" หรือ "แก้ไข 2026-11-27 ตาม capture ภาค 3") หลักฐานของแต่ละข้ออยู่ในเนื้อหาของภาคนี้ (§2.4, §3.1, §3.4, §3.5, §3.7, §5.2, §5.7) และไม่พบข้อขัดแย้งในส่วน kernel function chain, สูตร port และค่าของ Zenoh config ที่ภาค 1 อ้าง ผลการทดลองที่ภาคนี้ยังไม่ได้ระบุอยู่ใน[ภาค 3 §8.4](03_wire_experiments.md#84-ประเด็นที่ยังเปิดอยู่-ผลที่เอกสารภาค-12-ยังไม่ได้ระบุ)
+ข้อขัดกับภาค 1 ที่เคยรวบรวมไว้ในหัวข้อนี้ (10 ข้อ) แก้ในภาค 1 ครบแล้ว (ข้อความที่แก้ส่วนใหญ่ติดป้าย "แก้ไข 2026-11-24 ตามภาค 4" หรือ "แก้ไข 2026-11-27 ตาม capture ภาค 3") หลักฐานของแต่ละข้ออยู่ในเนื้อหาของภาคนี้ (§2.4, §3.1, §3.4, §3.5, §3.7, §5.2, §5.7) และไม่พบข้อขัดแย้งในส่วน kernel function chain, สูตร port และค่าของ Zenoh config ที่ภาค 1 อ้าง ผลการทดลองที่ภาคนี้ยังไม่ได้ระบุอยู่ใน[ภาค 3 §8.4](03_wire_experiments.md#84-ประเด็นที่ยังเปิดอยู่-ผลที่เอกสารภาค-1-และภาค-4-ยังไม่ได้ระบุ)
 
 **สิ่งที่ยังไม่ได้ verify**
 
@@ -1190,7 +1190,7 @@ export ZENOH_CONFIG_OVERRIDE='transport/shared_memory/enabled=true'
 8. การแบ่ง field ภายใน `PUT` ของ Zenoh (ขนาดรวมวัดแล้ว: TCP payload 95 B ใน[ภาค 3](03_wire_experiments.md)), รูปแบบ ZenohId ใน timestamp, handshake INIT/OPEN และความต่างของ codec ระหว่าง zenoh 1.8.0 (`2687c51`) ที่อยู่ใน `.deb` จริงกับ source 1.10.1 ที่ใช้อ่าน (ดูหมายเหตุเวอร์ชันในหัวข้อ 4)
 9. `truesize` จริงของ packet แต่ละขนาดบนเครื่องนี้ และพฤติกรรมเมื่อ frag memory เกิน `ipfrag_high_thresh`
 10. คำสั่ง `bpftrace`/`perf` ทั้งหมดยังไม่ได้รัน (ยังเป็นเช่นนั้น: เครื่องทดลองปิด kernel tracing สำหรับผู้ใช้ทั่วไป ดูเงื่อนไขบน host ใน[หัวข้อ 6.5](#65-ระเบียบวิธีวัด-clock-sync-และ-trace-จริงหนึ่ง-sample) ส่วน userspace ของตาราง 6.4 วัดแล้วด้วย ros2_tracing ใน[ภาค 3 §7.2](03_wire_experiments.md#72-trace-หนึ่ง-sample-ข้ามชั้น-การทดลองที่-17))
-11. ตัวเลขทั้งหมดในหัวข้อ 6.1–6.3 เป็นประมาณการ ([ภาค 3 §7.2.4](03_wire_experiments.md#724-เทียบกับแบบจำลอง-latency-ของภาค-2-61) เทียบแถวของ 6.1 กับ trace จริงหนึ่ง run บน `veth`: ชั้น rclcpp/rcl/rmw สอดคล้องในระดับ µs แต่ช่วงที่รวม kernel ยาวกว่าประมาณการราว 1 ลำดับขนาด และยังแยกภายในไม่ได้) และคอลัมน์ "วัดด้วย" ของแถว 1 ใน §6.1 อาจต้องแก้ เพราะการ serialize ของ `rmw_fastrtps` น่าจะเกิดหลัง tracepoint `rmw_publish` (ยังไม่ได้ตรวจ source)
+11. ตัวเลขทั้งหมดในหัวข้อ 6.1–6.3 เป็นประมาณการ ([ภาค 3 §7.2.4](03_wire_experiments.md#724-เทียบกับแบบจำลอง-latency-ของภาค-4-61) เทียบแถวของ 6.1 กับ trace จริงหนึ่ง run บน `veth`: ชั้น rclcpp/rcl/rmw สอดคล้องในระดับ µs แต่ช่วงที่รวม kernel ยาวกว่าประมาณการราว 1 ลำดับขนาด และยังแยกภายในไม่ได้) และคอลัมน์ "วัดด้วย" ของแถว 1 ใน §6.1 อาจต้องแก้ เพราะการ serialize ของ `rmw_fastrtps` น่าจะเกิดหลัง tracepoint `rmw_publish` (ยังไม่ได้ตรวจ source)
 12. Cyclone DDS และ Connext ไม่ได้วิเคราะห์ในระดับเดียวกับ Fast DDS; Connext เป็น closed source
 13. Wireshark dissector อ่านจาก branch `master` ไม่ใช่ release ที่มากับ Ubuntu 26.04
 
