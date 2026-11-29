@@ -1,6 +1,6 @@
 # เฉลยแบบฝึกหัด
 
-> เฉลยของ [exercises.md](exercises.md) · ทุกคำสั่งรันจริงจาก root ของ repo เมื่อ 2026-11-27 กับไฟล์ที่ commit ไว้ใน `captures/` ผลที่แสดงตัดมาเฉพาะส่วนที่ใช้ (`…` = ตัดออก) · `pk` และ `tsh` คือ shell function ในหัวข้อ "การเตรียมเครื่อง" ของ exercises.md และ `C=ros2_lyrical/captures`
+> เฉลยของ [exercises.md](exercises.md) · ทุกคำสั่งรันจริงจาก root ของ repo เมื่อ 2026-11-27 (ข้อ 4.3–4.4 รันเมื่อ 2026-11-29) กับไฟล์ที่ commit ไว้ใน `captures/` ผลที่แสดงตัดมาเฉพาะส่วนที่ใช้ (`…` = ตัดออก) · `pk` และ `tsh` คือ shell function ในหัวข้อ "การเตรียมเครื่อง" ของ exercises.md และ `C=ros2_lyrical/captures`
 >
 > ลองทำเองก่อนเปิดเฉลย คำตอบเชิงตีความ (ข้อ 3.x, 4.x) มีได้หลายแบบ เกณฑ์คือทุกข้อสรุปต้องชี้กลับไปที่ตัวเลขในไฟล์ได้ และต้องบอกขอบเขตของข้อสรุป
 
@@ -411,39 +411,7 @@ tsh -r /c/exp1_fastdds_default.pcap -Y 'ip.dst==239.255.0.1 && udp.dstport==7400
 
 **คำตอบ:** หลัง 6 ครั้งแรก (ห่างกัน 100 ms) แต่ละ participant ส่ง SPDP `DATA(p)` multicast ทุก **3.000 s** (4.177 → 7.177 → 10.177 → 13.177) ขนาด frame **610 B** (frame 190 B ตอนท้ายคือประกาศเลิกใช้ตอนปิด node) ประมาณการ: เครื่องหนึ่งรับ SPDP multicast N × 610 / 3 B/s คือราว 2.0 kB/s ที่ N = 10 และ 20.3 kB/s ที่ N = 100 (เป็น**ประมาณการ** ไม่รวมสำเนา unicast, SEDP, heartbeat และ `ros_discovery_info`) SPDP เองจึงไม่หนัก สิ่งที่โตเร็วคือ SEDP ที่เป็น O(N²) × จำนวน endpoint ([ภาค 2 §1.5](02_wire_format_and_kernel.md#15-สรุป-traffic-ของ-discovery-ต่อ-participant)) และใน `exp1` ที่มีเพียง 2 participant discovery ก็กิน 96.7% ของ byte RTPS ใน 14 วินาทีแรก (ข้อ 1.3) ควรเปลี่ยนไปใช้ Discovery Server หรือ Zenoh router เมื่อ multicast ใช้ไม่ได้หรือไม่เสถียร (Wi-Fi ที่ส่ง multicast ที่ basic rate, ข้าม subnet, ข้าม NAT) หรือเมื่อจำนวน participant/endpoint ทำให้ช่วงเริ่มระบบนานเกินรับได้ ซึ่งต้องวัด discovery convergence time จริง ([ภาค 4 §2.4](04_architectures.md#24-เปรียบเทียบ))
 
-### 4.3 ออกแบบ pipeline กล้อง
-
-```bash
-python3 - <<'PY'
-import csv
-for r in csv.DictReader(open('ros2_lyrical/captures/results/latency_summary.csv')):
-    if r['payload'] == 'image':
-        print(r['config'], r['delivered_total'] + '/' + r['expected_total'], r['median_us'], r['p90_us'], r['p99_us'], r['max_us'], r['rcvbuf_errors_total'], r['publish_call_median_us'])
-for r in csv.DictReader(open('ros2_lyrical/captures/results/shaping_summary.csv')):
-    if r['shape'] == 'tbf1g':
-        print('tbf1g', r['qos'], r['arm'], r['delivered_mean'], r['loss_pct'], r['rcvbuferr_med'], r['nackfrag_mean'], r['retrans_mean'], r['burst_ms_med'])
-PY
-```
-```
-image_cross_rel 1500/1500 7760.0 7998.4 8276.2 15893.2 130 3890.2
-image_same_rel 1500/1500 5350.4 15686.4 15875.1 16851.1 0 1012.2
-image_cross_be 1470/1500 7525.5 7756.1 7994.7 9400.2 126 3679.6
-image_cross_rel_bigbuf 1500/1500 7706.7 7929.8 8150.2 9401.5 0 3852.0
-tbf1g be noxml 20 0 0 0 0 7.633
-tbf1g be 4194304 20 0 0 0 0 7.632
-tbf1g rel noxml 20 0 0 20 3 7.721
-```
-
-ตัวอย่างคำตอบ (หน่วย µs ในผลข้างบน)
-
-| ขา | ทางเลือก | ตัวเลขที่อ้าง | ความเสี่ยง |
-|---|---|---|---|
-| (ก) ในเครื่องเดียวกัน | ถ้า node อยู่ใน process เดียวกันได้ ใช้ composition + intra-process (0 copy, [ภาค 4 §4](04_architectures.md#4-data-path-ภายในเครื่องเดียวกัน)) ถ้าต้องข้าม process อย่าถือว่า SHM default ดีกว่าเสมอ | `image_same_rel` median 5.35 ms แต่ p90 15.69 และ p99 15.88 ms (bimodal) เทียบกับ UDP ข้าม container p99 8.28 ms; ฝั่งดีคือ `publish()` 1.01 เทียบ 3.89 ms | โหมด ~15 ms ของ SHM ยังไม่รู้สาเหตุ ([ภาค 3 §7.1.5](03_wire_experiments.md#715-การตีความ-จำกัดเฉพาะที่ข้อมูลรองรับ) ข้อ 5); ถ้า deadline ของงานต่ำกว่า ~16 ms ต้องวัดทางเลือกอื่น (loaned + data-sharing, `rosidl::Buffer`, UDPv4 ล้วน) ก่อนเลือก |
-| (ข) ข้ามเครื่อง 1 GbE | BEST_EFFORT (ข้อมูลเซนเซอร์ ภาพใหม่มาแทนภาพเก่า) + `listenSocketBufferSize` ≥ 524 288 ที่ผู้รับเป็นค่าเผื่อ | `tbf1g` BE ได้ 20/20, `RcvbufErrors` 0 แม้ buffer default; บน veth ค่า default เสียภาพแรก (`image_cross_be` 1 470/1 500) และ buffer ใหญ่ทำให้ `RcvbufErrors` 130 → 0 และ max 15.89 → 9.40 ms; RELIABLE ที่ 1 Gbit/s มี NACK_FRAG 20 ฉบับและส่งซ้ำ 3 ก้อนต่อ run โดยไม่มีอะไรหาย | ภาพหนึ่งภาพใช้สาย 7.68 ms ที่ 10 Hz คือราว 7.7% ของ link; ที่ 30 fps เป็น 230 Mb/s (ภาค 2 §2.4); buffer default ยังเสี่ยงเมื่อ thread รับถูกหน่วง > ~0.5 ms |
-
-สิ่งที่ต้องวัดเพิ่มก่อนใช้จริง: (1) ทำซ้ำบน NIC จริงสองเครื่องตาม protocol ใน[ภาค 3 §8.2](03_wire_experiments.md#82-protocol-สำหรับ-2-เครื่องจริง-ยังไม่ได้รัน) พร้อมตัวนับ `ethtool -S` (2) วัด `image_same` ด้วย `FASTDDS_BUILTIN_TRANSPORTS=UDPv4` และทางเลือก zero-copy เพื่อแยกสาเหตุของโหมด ~15 ms (3) วัดด้วย node C++ (rclcpp) และหลาย subscriber เพราะผลทั้งหมดในไฟล์นี้มาจาก rclpy และ subscriber ตัวเดียว
-
-### 4.4 ตาม tracepoint ของการทดลองที่ 17 บนแผนที่ §0.4
+### 4.3 ตาม tracepoint ของการทดลองที่ 17 บนแผนที่ §0.4
 
 รันเมื่อ 2026-11-29 กับไฟล์ผลของการทดลองที่ 17 (2026-11-27)
 
@@ -506,7 +474,7 @@ ros2:callback_end vpid=71 vtid=71 listener
 
 **คำตอบ:** (ก) ทุก event ของ listener ใน excerpt มี `vpid = 71, vtid = 71` คือ thread เดียวกันทั้งหมด และเป็น thread หลักของ process (`vtid` = `vpid`) `rmw_take` อยู่ต่อจาก `rclcpp_executor_get_next_ready` → `rclcpp_executor_execute` บน thread นั้นแล้วตามด้วย `callback_start` จึงเกิดบน thread ของ executor ไม่ใช่บน receive thread `dds.udp.<port>` ของ Fast DDS (thread นั้นไม่มี event `ros2:*` เลยเพราะ tracepoint อยู่ใน rclcpp, rcl และ rmw เท่านั้น) ตรงกับขั้น 12 ของ[ภาค 4 §0.4](04_architectures.md#04-ตามการเรียก-publish-หนึ่งครั้ง) และข้อ 3 ของ[ภาค 3 §7.2.3](03_wire_experiments.md#723-ผล-การกระจายใน-run-เดียวกัน-n--35-n--539-v) (ข) ช่วง "frame ที่ B → `rmw_take`" รวมขา RX ของขั้น 8 หลัง tap, ขั้น 9 (ปลุก receive thread, `recvmsg`, parse RTPS), 10 (reader history), 11 (แจ้งและปลุก executor) และ 12 ซึ่งรวม take + deserialize ด้วยเพราะ tracepoint `rmw_take` ถูกบันทึกหลัง take เสร็จ ([ภาค 3 §7.2.4](03_wire_experiments.md#724-เทียบกับแบบจำลอง-latency-ของภาค-2-61)) ยาว 152.96 µs ใน sample 10 และ median **258.0 µs** (84.2–331.7, n = 35) (ค) 113.9 + 258.0 = 371.9 µs จาก median 404.3 µs ของ `rclcpp_publish` → `callback_start` คือ **92.0%** (เป็นผลรวมของ median สองช่วงหารด้วย median ของทั้งเส้น ไม่ใช่ median ของสัดส่วนต่อ sample) ตรงกับ "ราว 92%" ใน §7.2.3 ข้อ 1 แยกต่อไม่ได้เพราะงานทั้งหมดในสองช่วงนี้อยู่ใน kernel และใน thread ของ Fast DDS ที่ ros2_tracing ไม่ได้ฝัง tracepoint ต้องใช้ kernel tracing (`sched:*`, `sock:*`) ซึ่งเครื่องนี้ปิดไว้สำหรับผู้ใช้ทั่วไป ([ภาค 3 §7.2.5](03_wire_experiments.md#725-ข้อจำกัด)) ข้อจำกัด: run เดียวบน `veth` รวม overhead ของ tracing และ tcpdump ใช้บอกขนาดของช่วงเท่านั้น ไม่ใช่ benchmark
 
-### 4.5 action หนึ่งตัวมี DDS endpoint กี่ตัว
+### 4.4 action หนึ่งตัวมี DDS endpoint กี่ตัว
 
 รันเมื่อ 2026-11-29
 
@@ -552,3 +520,35 @@ grep rc=1
 2. **นับ:** `pk sedp out/<case>.pcap | grep _action | awk '{print $4, $7, $13}' | sort | uniq -c` ต้องกรองด้วย `_action` เพราะ node ทุกตัวมี parameter service ของตัวเองอยู่แล้ว (ใน `exp1` คู่ `rq/talker/…` + `rr/talker/…` มี 7 service ต่อ node)
 3. **ผลที่คาด:** จาก IP ของ server `DATA(r)` 3 บรรทัด (`rq/…`) + `DATA(w)` 5 บรรทัด (`rr/…`, `rt/…`) และจาก client สลับกัน ชื่อตามตารางข้างบน ถ้าจำนวนหรือชื่อต่างไปแสดงว่า §3 ต้องแก้
 4. **ต่อยอด:** `pk stats` นับ DATA ต่อ writer ของ `feedback`/`status` และทำซ้ำด้วย `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` (image `exp-extra`) เพื่อดูว่าการแปลงชื่อเหมือนกันข้าม DDS vendor หรือไม่
+
+### 4.5 ออกแบบ pipeline กล้อง
+
+```bash
+python3 - <<'PY'
+import csv
+for r in csv.DictReader(open('ros2_lyrical/captures/results/latency_summary.csv')):
+    if r['payload'] == 'image':
+        print(r['config'], r['delivered_total'] + '/' + r['expected_total'], r['median_us'], r['p90_us'], r['p99_us'], r['max_us'], r['rcvbuf_errors_total'], r['publish_call_median_us'])
+for r in csv.DictReader(open('ros2_lyrical/captures/results/shaping_summary.csv')):
+    if r['shape'] == 'tbf1g':
+        print('tbf1g', r['qos'], r['arm'], r['delivered_mean'], r['loss_pct'], r['rcvbuferr_med'], r['nackfrag_mean'], r['retrans_mean'], r['burst_ms_med'])
+PY
+```
+```
+image_cross_rel 1500/1500 7760.0 7998.4 8276.2 15893.2 130 3890.2
+image_same_rel 1500/1500 5350.4 15686.4 15875.1 16851.1 0 1012.2
+image_cross_be 1470/1500 7525.5 7756.1 7994.7 9400.2 126 3679.6
+image_cross_rel_bigbuf 1500/1500 7706.7 7929.8 8150.2 9401.5 0 3852.0
+tbf1g be noxml 20 0 0 0 0 7.633
+tbf1g be 4194304 20 0 0 0 0 7.632
+tbf1g rel noxml 20 0 0 20 3 7.721
+```
+
+ตัวอย่างคำตอบ (หน่วย µs ในผลข้างบน)
+
+| ขา | ทางเลือก | ตัวเลขที่อ้าง | ความเสี่ยง |
+|---|---|---|---|
+| (ก) ในเครื่องเดียวกัน | ถ้า node อยู่ใน process เดียวกันได้ ใช้ composition + intra-process (0 copy, [ภาค 4 §4](04_architectures.md#4-data-path-ภายในเครื่องเดียวกัน)) ถ้าต้องข้าม process อย่าถือว่า SHM default ดีกว่าเสมอ | `image_same_rel` median 5.35 ms แต่ p90 15.69 และ p99 15.88 ms (bimodal) เทียบกับ UDP ข้าม container p99 8.28 ms; ฝั่งดีคือ `publish()` 1.01 เทียบ 3.89 ms | โหมด ~15 ms ของ SHM ยังไม่รู้สาเหตุ ([ภาค 3 §7.1.5](03_wire_experiments.md#715-การตีความ-จำกัดเฉพาะที่ข้อมูลรองรับ) ข้อ 5); ถ้า deadline ของงานต่ำกว่า ~16 ms ต้องวัดทางเลือกอื่น (loaned + data-sharing, `rosidl::Buffer`, UDPv4 ล้วน) ก่อนเลือก |
+| (ข) ข้ามเครื่อง 1 GbE | BEST_EFFORT (ข้อมูลเซนเซอร์ ภาพใหม่มาแทนภาพเก่า) + `listenSocketBufferSize` ≥ 524 288 ที่ผู้รับเป็นค่าเผื่อ | `tbf1g` BE ได้ 20/20, `RcvbufErrors` 0 แม้ buffer default; บน veth ค่า default เสียภาพแรก (`image_cross_be` 1 470/1 500) และ buffer ใหญ่ทำให้ `RcvbufErrors` 130 → 0 และ max 15.89 → 9.40 ms; RELIABLE ที่ 1 Gbit/s มี NACK_FRAG 20 ฉบับและส่งซ้ำ 3 ก้อนต่อ run โดยไม่มีอะไรหาย | ภาพหนึ่งภาพใช้สาย 7.68 ms ที่ 10 Hz คือราว 7.7% ของ link; ที่ 30 fps เป็น 230 Mb/s (ภาค 2 §2.4); buffer default ยังเสี่ยงเมื่อ thread รับถูกหน่วง > ~0.5 ms |
+
+สิ่งที่ต้องวัดเพิ่มก่อนใช้จริง: (1) ทำซ้ำบน NIC จริงสองเครื่องตาม protocol ใน[ภาค 3 §8.2](03_wire_experiments.md#82-protocol-สำหรับ-2-เครื่องจริง-ยังไม่ได้รัน) พร้อมตัวนับ `ethtool -S` (2) วัด `image_same` ด้วย `FASTDDS_BUILTIN_TRANSPORTS=UDPv4` และทางเลือก zero-copy เพื่อแยกสาเหตุของโหมด ~15 ms (3) วัดด้วย node C++ (rclcpp) และหลาย subscriber เพราะผลทั้งหมดในไฟล์นี้มาจาก rclpy และ subscriber ตัวเดียว

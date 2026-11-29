@@ -154,23 +154,23 @@ tsh() { docker run --rm --network none -v "$PWD/ros2_lyrical/captures:/c:ro" lyr
 - **คำใบ้:** `tsh -r /c/exp1_fastdds_default.pcap -Y 'ip.dst==239.255.0.1 && udp.dstport==7400' -T fields -e frame.number -e frame.time_relative -e ip.src -e frame.len` (นับเฉพาะ multicast และช่วงหลัง 6 ครั้งแรก)
 - **รูปแบบคำตอบ:** คาบ (s), ขนาด (B), สูตรและผลประมาณการ (ระบุว่าเป็นประมาณการ ไม่รวม SEDP และ unicast) และข้อเสนอว่าเมื่อไรควรเปลี่ยนไปใช้ Discovery Server หรือ Zenoh router
 
-### 4.3 ออกแบบ pipeline กล้องจากตัวเลขที่วัดได้ (ยาก)
-
-- **เป้าหมาย:** หุ่นยนต์มีกล้อง 640×480 rgb8 ที่ 10 Hz ต้องส่งภาพไปยัง (ก) node ประมวลผลในเครื่องเดียวกัน และ (ข) คอมพิวเตอร์อีกเครื่องผ่าน 1 GbE เลือกเส้นทาง/QoS/การตั้งค่า buffer สำหรับแต่ละขา โดยอ้างตัวเลขจาก `latency_summary.csv` (`image_*`) และ `shaping_summary.csv` อย่างน้อยขาละ 2 ตัวเลข แล้วบอกว่าต้องวัดอะไรเพิ่มก่อนนำไปใช้จริง
-- **ไฟล์:** `captures/results/latency_summary.csv`, `captures/results/shaping_summary.csv`, [ภาค 4 §4](04_architectures.md#4-data-path-ภายในเครื่องเดียวกัน) และ [§8](04_architectures.md#8-ตารางเลือกสถาปัตยกรรม)
-- **คำใบ้:** ดู median กับ p90/p99 ของ `image_same_rel` เทียบ `image_cross_rel` (และ[ภาค 3 §7.1.5](03_wire_experiments.md#715-การตีความ-จำกัดเฉพาะที่ข้อมูลรองรับ) ข้อ 5) และแถว `tbf1g` ทั้ง BE/REL
-- **รูปแบบคำตอบ:** ตารางการตัดสินใจ 2 แถว (ขา, ทางเลือก, ตัวเลขที่อ้าง, ความเสี่ยง) และรายการสิ่งที่ต้องวัดเพิ่ม 3 ข้อ
-
-### 4.4 ตาม tracepoint ของการทดลองที่ 17 บนแผนที่ §0.4 (กลาง)
+### 4.3 ตาม tracepoint ของการทดลองที่ 17 บนแผนที่ §0.4 (กลาง)
 
 - **เป้าหมาย:** จับคู่แต่ละ `stage` ของ sample N = 10 ใน `trace_one_sample.csv` กับขั้น 1–13 ของ[ภาค 4 §0.4](04_architectures.md#04-ตามการเรียก-publish-หนึ่งครั้ง) แล้วตอบ (ก) `rmw_take` ของ `/chatter` เกิดบน thread ใด และหลักฐานคือบรรทัดใด (ข) ช่วง "frame ที่ B → `rmw_take`" รวมขั้นใดของ §0.4 ไว้บ้าง และใน run เดียวกันยาวเท่าไร (ค) สองช่วงที่ tracepoint มองไม่เห็นข้างในรวมกันเป็นกี่ % ของ `rclcpp_publish` → `callback_start`
 - **ไฟล์:** `captures/results/trace_one_sample.csv`, `trace_stage_stats.csv`, `trace_babeltrace_excerpt.txt`
 - **คำใบ้:** CSV ไม่มีข้อมูล thread ให้ดู context `vpid`, `vtid`, `procname` ของแต่ละ event ในส่วน `## B` ของ excerpt (บน Linux thread ที่ `vtid` = `vpid` คือ thread หลักของ process) `frame_tx_A_eth0` / `frame_rx_B_eth0` คือเวลาที่ tcpdump เห็น frame ที่ tap ของ `eth0` ([ภาค 3 §7.2.5](03_wire_experiments.md#725-ข้อจำกัด)) และดูว่า tracepoint `rmw_take` ถูกบันทึกก่อนหรือหลัง take ใน[ภาค 3 §7.2.4](03_wire_experiments.md#724-เทียบกับแบบจำลอง-latency-ของภาค-2-61)
 - **รูปแบบคำตอบ:** ตาราง stage → ขั้นใน §0.4 → ชั้น, คำตอบ (ก) พร้อมบรรทัดหลักฐาน, รายการขั้นของ (ข) พร้อม sample 10 และ median (min–max), % ของ (ค) และหนึ่งประโยคว่าทำไมข้อมูลชุดนี้แยกช่วงนั้นต่อไม่ได้
 
-### 4.5 action หนึ่งตัวมี DDS endpoint กี่ตัว และแถวไหนของแผนที่ยังไม่ได้วัด (กลาง)
+### 4.4 action หนึ่งตัวมี DDS endpoint กี่ตัว และแถวไหนของแผนที่ยังไม่ได้วัด (กลาง)
 
 - **เป้าหมาย:** (ก) จาก[ภาค 4 §0.2](04_architectures.md#02-แนวคิดของ-ros-graph-และกลไกรอบข้าง) และ[§3](04_architectures.md#3-topic--service--action-บน-middleware) นับ DDS endpoint ต่อฝั่ง (server, client) ของ action `/fibonacci` พร้อมชื่อ DDS topic และชนิด (writer/reader) ของแต่ละตัว (ข) ตรวจว่า pcap ใน repo มี action หรือ service call หรือไม่ และส่วนใดของ capture ที่มีอยู่ยืนยันกฎ "service = topic คู่ `rq/` + `rr/`" ได้บางส่วน (ค) ระบุแถวในตารางของ[§0.3](04_architectures.md#03-แผนที่-แนวคิด--ชั้น--อ่านต่อ--ผลวัด) ที่ผลวัดยัง "ยังไม่ได้วัด" แล้วเสนอวิธีวัดจำนวน endpoint ของ action ด้วยเครื่องมือที่มีใน repo
 - **ไฟล์:** pcap ทุกไฟล์ใน `captures/`, `tools/rtps_peek.py`, `captures/scripts/lib.sh`, `captures/scripts/run_qos.sh`
 - **คำใบ้:** `pk sedp <pcap>` พิมพ์ SEDP `DATA(w)`/`DATA(r)` หนึ่งบรรทัดต่อ endpoint พร้อมชื่อ topic ลอง `pk sedp ros2_lyrical/captures/exp1_fastdds_default.pcap | grep talker/get_parameters` ค้นชื่อใน pcap ทุกไฟล์ด้วย `zcat -f <file> | grep -a -c _action` (ถ้าเจอ ให้ดูว่าอยู่ใน SEDP หรือในข้อความเปิดของ handshake ตาม[ภาค 3 §2.4](03_wire_experiments.md#24-sros2-enforce-บนสาย-การทดลองที่-15))
 - **รูปแบบคำตอบ:** ตาราง 8 แถว (DDS topic, ฝั่ง server, ฝั่ง client), ผลการค้นใน capture พร้อมข้อสรุปว่าตัวเลข 8 เป็นผลวัดหรือคำทำนาย, รายการแถว "ยังไม่ได้วัด" และแผนวัด 3–4 ขั้น (setup, capture, คำสั่งนับ, ผลที่คาด)
+
+### 4.5 ออกแบบ pipeline กล้องจากตัวเลขที่วัดได้ (ยาก)
+
+- **เป้าหมาย:** หุ่นยนต์มีกล้อง 640×480 rgb8 ที่ 10 Hz ต้องส่งภาพไปยัง (ก) node ประมวลผลในเครื่องเดียวกัน และ (ข) คอมพิวเตอร์อีกเครื่องผ่าน 1 GbE เลือกเส้นทาง/QoS/การตั้งค่า buffer สำหรับแต่ละขา โดยอ้างตัวเลขจาก `latency_summary.csv` (`image_*`) และ `shaping_summary.csv` อย่างน้อยขาละ 2 ตัวเลข แล้วบอกว่าต้องวัดอะไรเพิ่มก่อนนำไปใช้จริง
+- **ไฟล์:** `captures/results/latency_summary.csv`, `captures/results/shaping_summary.csv`, [ภาค 4 §4](04_architectures.md#4-data-path-ภายในเครื่องเดียวกัน) และ [§8](04_architectures.md#8-ตารางเลือกสถาปัตยกรรม)
+- **คำใบ้:** ดู median กับ p90/p99 ของ `image_same_rel` เทียบ `image_cross_rel` (และ[ภาค 3 §7.1.5](03_wire_experiments.md#715-การตีความ-จำกัดเฉพาะที่ข้อมูลรองรับ) ข้อ 5) และแถว `tbf1g` ทั้ง BE/REL
+- **รูปแบบคำตอบ:** ตารางการตัดสินใจ 2 แถว (ขา, ทางเลือก, ตัวเลขที่อ้าง, ความเสี่ยง) และรายการสิ่งที่ต้องวัดเพิ่ม 3 ข้อ
