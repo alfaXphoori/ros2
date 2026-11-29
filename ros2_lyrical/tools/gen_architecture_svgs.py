@@ -471,7 +471,194 @@ def security_svg():
     return '\n'.join(o)
 
 
+# ---------------------------------------------------------------- 0. ROS 2 overview
+OVERVIEW_STEPS = ['publish(msg)', 'rclcpp/rclpy publish', 'rcl_publish', 'rmw_publish', 'serialize (CDR)',
+                  'UDP · TCP · SHM', 'receive thread', 'rmw_wait returns', 'wait set ready',
+                  'executor: take + deserialize', 'callback(msg)']
+
+
+def overview_svg():
+    W, H = 1000, 900
+    o = head(W, H, 'ROS 2 as a whole system: layers, graph concepts, and one publish()',
+             'top: the logical ROS graph · columns: the physical path of one message, layer by layer',
+             'ROS 2 overview: graph concepts, client library / rcl / rmw / middleware layers, rosidl type support, '
+             'and the path of one published message from publisher to subscriber callback')
+
+    def chip_row(x0, x1, items, gap=6):
+        """items: (width_estimate, draw(x, w)) -> spread leftover space evenly across chips."""
+        extra = (x1 - x0 - sum(w for w, _ in items) - gap * (len(items) - 1)) / len(items)
+        out, x = [], x0
+        for w, draw in items:
+            out += draw(x, w + extra)
+            x += w + extra + gap
+        return out
+
+    # ---- ROS graph (logical view)
+    gy = 88
+    o += [rect(30, gy, 940, 160, C['card'], C['line'], 14, 1.5)] + tag(44, gy + 12, 210, 'ROS graph · logical view', C['blue'])
+    o.append(text(270, gy + 30, 'names and contracts, independent of the rmw below', 11, C['ink'], family=MONO))
+    graph = [('node', '/talker', C['blue']), ('namespace + remap', 'from:=to', C['blue']),
+             ('topic', 'pub/sub · N:M', C['accent']), ('service', 'req → reply', C['blue']),
+             ('action', '3 srv + 2 topics', C['purple']), ('parameter', 'srv + /parameter_events', C['gdeep']),
+             ('QoS profile', 'offered vs requested', C['amdeep']), ('ROS_DOMAIN_ID', 'isolates graphs', C['grey'])]
+
+    def gchip(name, det, col):
+        def draw(x, w):
+            return [rect(x, gy + 48, w, 42, '#fff', col, 8, 1.4), text(x + w / 2, gy + 66, name, 12, col, 700, anchor='middle'),
+                    text(x + w / 2, gy + 82, det, 10, C['ink'], family=MONO, anchor='middle')]
+        return (max(len(name) * (8.4 if name.isupper() else 7.0), len(det) * 6.1) + 14, draw)
+    o += chip_row(44, 956, [gchip(*g) for g in graph])
+    o += [text(44, gy + 110, 'action = send_goal · cancel_goal · get_result (services) + feedback · status (topics)',
+               10.4, C['ink'], family=MONO),
+          text(956, gy + 110, 'parameter = get/set/list/… services + /parameter_events', 10.4, C['ink'], family=MONO, anchor='end')]
+    eco = ['executor + callback groups', 'lifecycle node', 'components / composition', 'launch',
+           'ros2 CLI + daemon', 'tf2', 'rosbag2']
+
+    def echip(s):
+        def draw(x, w):
+            return [rect(x, gy + 122, w, 26, C['gysoft'], 'none', 13), text(x + w / 2, gy + 139.5, s, 11, C['navy'], 700, anchor='middle')]
+        return (len(s) * 6.6 + 16, draw)
+    o += [text(44, gy + 139.5, 'built on it:', 10.4, C['faint'], 700, family=MONO)]
+    o += chip_row(136, 956, [echip(s) for s in eco])
+
+    # ---- two process columns
+    cy0 = 262
+    lx, rx, cw = 30, 630, 340
+    layers = [('user code', None, '#fff', C['navy'], False, 62),
+              ('client library: rclcpp / rclpy', ['executor · callback groups · intra-process',
+                                                  'parameters · actions · lifecycle APIs'], C['bsoft'], C['blue'], True, 62),
+              ('rcl (C)', ['context · node · names + remapping', 'wait set · guard condition · time',
+                           '+ rcl_action · rcl_lifecycle'], C['gysoft'], C['grey'], True, 78),
+              ('rmw interface (C ABI)', ['rmw_publish · rmw_take · rmw_wait', 'library chosen by RMW_IMPLEMENTATION'],
+               C['asoft'], C['accent'], False, 62),
+              ('rmw implementation + middleware', ['Fast DDS (default) · Cyclone DDS', 'Zenoh · Connext'],
+               C['amsoft'], C['amber'], True, 70)]
+    user_lines = {lx: ['node /talker · timer callback', 'publisher.publish(msg)'],
+                  rx: ['node /listener', 'subscription callback(msg)']}
+    for x, title, node, col in ((lx, 'publisher process', 'node /talker', C['accent']),
+                                (rx, 'subscriber process', 'node /listener', C['blue'])):
+        o += [rect(x, cy0, cw, 438, C['card'], col, 12, 1.6), rect(x, cy0, cw, 36, col, rx=12), rect(x, cy0 + 22, cw, 14, col, rx=0),
+              text(x + 14, cy0 + 23, title, 13.5, '#fff', 700), text(x + cw - 14, cy0 + 23, node, 11, '#fff', 700, family=MONO, anchor='end')]
+        bx = x + 10 if x == lx else x + 32
+        y = cy0 + 46
+        lay_y = []
+        for k, (name, lines, fill, bar, traced, h) in enumerate(layers):
+            lay_y.append((y, h))
+            if k == 1:  # layers 2-5 are identical in both columns: draw once, reuse with <use>
+                o.append('<g id="ov-stack">' if x == lx else f'<use href="#ov-stack" x="{rx + 32 - (lx + 10)}"/>')
+            if x == rx and k >= 1:
+                y += h + 10
+                continue
+            lines = lines or user_lines[x]
+            o += [rect(bx, y, 298, h, fill, C['line'] if fill == '#fff' else 'none', 8), rect(bx, y, 6, h, bar, rx=3),
+                  text(bx + 16, y + 20, name, 13, weight=700)]
+            for i, s in enumerate(lines):
+                o.append(text(bx + 16, y + 38 + i * 16, s, 10.5, C['ink'], family=MONO))
+            if traced:
+                o += [rect(bx + 276, y + 7, 15, 15, C['purple'], rx=3), text(bx + 283.5, y + 18.5, 'T', 10, '#fff', 700, anchor='middle')]
+            y += h + 10
+        if x == lx:
+            o.append('</g>')
+    # spines (physical path) and OS band
+    sl, sr = lx + cw - 16, rx + 16
+    oy = 714
+    o += [rect(30, oy, 940, 56, C['gysoft'], C['line'], 12, 1.3),
+          text(52, oy + 23, 'OS / network', 13, weight=700), text(52, oy + 42, 'kernel sockets · NIC', 10.5, C['ink'], family=MONO),
+          text(954, oy + 23, 'same host: SHM or loopback', 10.5, C['ink'], family=MONO, anchor='end'),
+          text(954, oy + 42, 'between hosts: UDP · TCP', 10.5, C['ink'], family=MONO, anchor='end')]
+    wy = oy + 28
+    ctr = [y + h / 2 for y, h in lay_y]
+    pts = [(sl, c) for c in ctr] + [(500, wy)] + [(sr, c) for c in reversed(ctr)]
+    route = [(sl, ctr[0]), (sl, wy), (sr, wy), (sr, ctr[0])]
+    d = 'M' + ' L'.join(f'{x} {y:.0f}' for x, y in route)
+    o.append(f'<path d="{d}" fill="none" stroke="{C["accent"]}" stroke-width="2" opacity=".35"/>')
+
+    # ---- centre: logical edge, utilities, rosidl
+    uy = ctr[0]
+    o += [line(lx + 10 + 298, uy, rx + 32, uy, C['blue'], 2.2, 'class="march"'),
+          rect(440, uy - 30, 120, 22, C['bsoft'], C['blue'], 11), text(500, uy - 15, 'topic /chatter', 11, C['blue'], 700, family=MONO, anchor='middle'),
+          text(500, uy + 22, 'logical graph edge', 10.4, C['ink'], family=MONO, anchor='middle')]
+    o += [rect(390, 382, 220, 40, C['gysoft'], C['grey'], 8, 1.2), text(500, 398, 'rcutils · rcpputils', 12, C['navy'], 700, anchor='middle'),
+          text(500, 414, 'utilities used by every layer', 10, C['ink'], family=MONO, anchor='middle'),
+          rect(390, 430, 220, 40, C['psoft'], C['purple'], 8, 1.2), text(500, 446, 'tracetools (ros2_tracing)', 12, C['purple'], 700, anchor='middle'),
+          text(500, 462, 'T = layer with tracepoints', 10, C['ink'], family=MONO, anchor='middle')]
+    iy, ih = lay_y[4]
+    ry0 = 480
+    o += [rect(390, ry0, 220, iy + ih - ry0 + 6, C['card'], C['gdeep'], 10, 1.4),
+          text(500, ry0 + 19, 'rosidl · build time', 12.5, C['gdeep'], 700, anchor='middle')]
+    pipe = ['.msg · .srv · .action', '.idl', 'generated C · C++ · Python']
+    py = ry0 + 28
+    for i, s in enumerate(pipe):
+        o += [rect(402, py, 196, 22, C['gsoft'], 'none', 6), text(500, py + 15, s, 10.5, C['navy'], 700, family=MONO, anchor='middle')]
+        o.append(line(500, py + 22, 500, py + 30, C['gdeep'], 2))
+        py += 30
+    o += [rect(402, py, 196, iy + ih - py, C['gsoft'], C['gdeep'], 6, 1.4),
+          text(412, py + 16, 'type support', 12, C['gdeep'], 700),
+          text(412, py + 31, 'static: fastrtps_c/_cpp', 10, C['navy'], family=MONO),
+          text(412, py + 45, 'dynamic: introspection_c/_cpp', 10, C['navy'], family=MONO),
+          text(412, py + 59, '(rosidl_typesupport_*)', 10, C['ink'], family=MONO)]
+    ay = iy + ih - 14
+    for x1, x2 in ((402, lx + 10 + 298), (598, rx + 32)):
+        s = 1 if x2 > x1 else -1
+        o += [line(x1, ay, x2 - 7 * s, ay, C['gdeep'], 2),
+              f'<path d="M{x2} {ay} L{x2 - 8 * s} {ay - 5} L{x2 - 8 * s} {ay + 5} Z" fill="{C["gdeep"]}"/>']
+    o += [text(sl - 2 + 14, ay - 6, 'CDR', 9.8, C['gdeep'], 700, family=MONO, anchor='start'),
+          text(sr - 14 - 2, ay - 6, 'CDR', 9.8, C['gdeep'], 700, family=MONO, anchor='end')]
+
+    # ---- numbered steps on the path + animated message
+    n, dur = len(pts), 9.9
+    for i, (x, y) in enumerate(pts):
+        o += [f'<circle cx="{x}" cy="{y:.0f}" r="10" fill="#fff" stroke="{C["accent"]}" stroke-width="1.6"/>',
+              text(x, y + 3.8, i + 1, 10.5, C['adeep'], 700, anchor='middle')]
+    seg = [math.dist(a, b) for a, b in zip(route, route[1:])]
+    total = sum(seg)
+
+    def frac(p):
+        acc = 0
+        for (a, b), L in zip(zip(route, route[1:]), seg):
+            if (a[0] == b[0] == p[0] and min(a[1], b[1]) <= p[1] <= max(a[1], b[1])) or \
+               (a[1] == b[1] == p[1] and min(a[0], b[0]) <= p[0] <= max(a[0], b[0])):
+                return (acc + math.dist(a, p)) / total
+            acc += L
+        raise ValueError(p)
+    kp, kt = [], []
+    for i, p in enumerate(pts):
+        f = frac(p)
+        kp += [f, f]
+        kt += [i / n, (i + 0.45) / n]
+    kp.append(kp[-1])
+    kt.append(1)
+    o.append(f'<circle r="7" fill="{C["accent"]}" stroke="#fff" stroke-width="2"><animateMotion dur="{dur}s" repeatCount="indefinite" '
+             f'calcMode="linear" keyPoints="{";".join(f"{v:.4f}" for v in kp)}" keyTimes="{";".join(f"{v:.4f}" for v in kt)}" '
+             f'path="{d}"/></circle>')
+
+    # ---- step legend (highlighted in sync with the dot)
+    sy = 786
+    o.append(text(40, sy, 'ONE publish(), STEP BY STEP', 11, C['faint'], 700, extra='letter-spacing="2"'))
+
+    def schip(i):
+        s = OVERVIEW_STEPS[i]
+
+        def draw(x, w):
+            y = sy + 10 if i < 6 else sy + 42
+            return [rect(x, y, w, 26, C['card'], C['line'], 13),
+                    f'<g opacity="{1 if i == 0 else 0}">{blink(n, i, dur)}' + rect(x, y, w, 26, C['asoft'], C['accent'], 13, 1.6) + '</g>',
+                    f'<circle cx="{x + 14}" cy="{y + 13}" r="9" fill="{C["accent"]}"/>',
+                    text(x + 14, y + 17, i + 1, 10.5, '#fff', 700, anchor='middle'),
+                    text(x + 28, y + 17.5, s, 10.5, C['navy'], 700, family=MONO)]
+        return (len(s) * 6.4 + 40, draw)
+    o += chip_row(40, 960, [schip(i) for i in range(6)], 8)
+    o += chip_row(40, 960, [schip(i) for i in range(6, n)], 8)
+    o += [text(40, H - 30, 'dashed = logical graph edge · orange = physical path of one message · '
+               'step 10: the executor calls rcl_take → rmw_take, which deserializes', 10.4, C['ink'], family=MONO),
+          text(40, H - 14, 'with the type support; the take call itself runs down the stack and is drawn at the layer that triggers it',
+               10.4, C['ink'], family=MONO)]
+    o.append('</svg>')
+    return '\n'.join(o)
+
+
 SVGS = {
+    'anim-arch-ros2-overview.svg': overview_svg,
     'anim-arch-rmw-plugin.svg': rmw_svg,
     'anim-arch-discovery.svg': discovery_svg,
     'anim-arch-comm-patterns.svg': patterns_svg,

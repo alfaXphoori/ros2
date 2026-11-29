@@ -442,3 +442,113 @@ tbf1g rel noxml 20 0 0 20 3 7.721
 | (ข) ข้ามเครื่อง 1 GbE | BEST_EFFORT (ข้อมูลเซนเซอร์ ภาพใหม่มาแทนภาพเก่า) + `listenSocketBufferSize` ≥ 524 288 ที่ผู้รับเป็นค่าเผื่อ | `tbf1g` BE ได้ 20/20, `RcvbufErrors` 0 แม้ buffer default; บน veth ค่า default เสียภาพแรก (`image_cross_be` 1 470/1 500) และ buffer ใหญ่ทำให้ `RcvbufErrors` 130 → 0 และ max 15.89 → 9.40 ms; RELIABLE ที่ 1 Gbit/s มี NACK_FRAG 20 ฉบับและส่งซ้ำ 3 ก้อนต่อ run โดยไม่มีอะไรหาย | ภาพหนึ่งภาพใช้สาย 7.68 ms ที่ 10 Hz คือราว 7.7% ของ link; ที่ 30 fps เป็น 230 Mb/s (ภาค 2 §2.4); buffer default ยังเสี่ยงเมื่อ thread รับถูกหน่วง > ~0.5 ms |
 
 สิ่งที่ต้องวัดเพิ่มก่อนใช้จริง: (1) ทำซ้ำบน NIC จริงสองเครื่องตาม protocol ใน[ภาค 3 §8.2](03_wire_experiments.md#82-protocol-สำหรับ-2-เครื่องจริง-ยังไม่ได้รัน) พร้อมตัวนับ `ethtool -S` (2) วัด `image_same` ด้วย `FASTDDS_BUILTIN_TRANSPORTS=UDPv4` และทางเลือก zero-copy เพื่อแยกสาเหตุของโหมด ~15 ms (3) วัดด้วย node C++ (rclcpp) และหลาย subscriber เพราะผลทั้งหมดในไฟล์นี้มาจาก rclpy และ subscriber ตัวเดียว
+
+### 4.4 ตาม tracepoint ของการทดลองที่ 17 บนแผนที่ §0.4
+
+รันเมื่อ 2026-11-29 กับไฟล์ผลของการทดลองที่ 17 (2026-11-27)
+
+```bash
+python3 -I - <<'PY'
+import csv
+R='ros2_lyrical/captures/results/'
+for r in csv.DictReader(open(R+'trace_one_sample.csv')):
+    print(r['stage'], r['host'], r['t_from_rclcpp_publish_ns'], r['delta_from_prev_ns'])
+m={}
+for r in csv.DictReader(open(R+'trace_stage_stats.csv')):
+    m[r['from'],r['to']]=r
+    if r['from'] in ('rmw_publish','frame_rx_B_eth0','rclcpp_publish') and r['to'] in ('frame_tx_A_eth0','rmw_take','callback_start'):
+        print(r['from'],'->',r['to'],r['n'],r['median_ns'],r['min_ns'],r['max_ns'])
+a=int(m['rmw_publish','frame_tx_A_eth0']['median_ns']); b=int(m['frame_rx_B_eth0','rmw_take']['median_ns']); e=int(m['rclcpp_publish','callback_start']['median_ns'])
+print('two blind medians / e2e median', round(100*(a+b)/e,1), '%')
+PY
+sed -n 's/.*\(ros2:[a-z_]*\): { cpu_id = [0-9]* }, { vpid = \([0-9]*\), vtid = \([0-9]*\), procname = "\([a-z]*\)".*/\1 vpid=\2 vtid=\3 \4/p' $C/results/trace_babeltrace_excerpt.txt | grep listener
+```
+```
+rclcpp_publish A 0 
+rcl_publish A 450 450
+source_timestamp A 863 413
+rmw_publish A 931 68
+frame_tx_A_eth0 A 51243 50312
+frame_rx_B_eth0 B 62491 11248
+rmw_take B 215448 152957
+rcl_take B 217618 2170
+rclcpp_take B 219173 1555
+callback_start B 222720 3547
+callback_end B 4353365 4130645
+rmw_publish -> frame_tx_A_eth0 35 113935 37643 141123
+frame_rx_B_eth0 -> rmw_take 35 258021 84234 331674
+rclcpp_publish -> callback_start 35 404316 131896 481042
+rmw_publish -> rmw_take 35 394737 129196 471296
+frame_rx_B_eth0 -> callback_start 35 264989 86422 339275
+two blind medians / e2e median 92.0 %
+ros2:rclcpp_executor_get_next_ready vpid=71 vtid=71 listener
+ros2:rclcpp_executor_execute vpid=71 vtid=71 listener
+ros2:rmw_take vpid=71 vtid=71 listener
+ros2:rcl_take vpid=71 vtid=71 listener
+ros2:rclcpp_take vpid=71 vtid=71 listener
+ros2:callback_start vpid=71 vtid=71 listener
+ros2:rcl_publish vpid=71 vtid=71 listener
+ros2:rmw_publish vpid=71 vtid=71 listener
+ros2:callback_end vpid=71 vtid=71 listener
+```
+
+| stage ใน CSV | ขั้นใน §0.4 | ชั้น | sample 10 (µs จาก `rclcpp_publish`) |
+|---|---|---|---|
+| `rclcpp_publish` | 2 | rclcpp | 0 |
+| `rcl_publish` | 3 | rcl | 0.45 |
+| `source_timestamp`, `rmw_publish` | 4 | rmw | 0.86, 0.93 |
+| `frame_tx_A_eth0` | 8 ขา TX (tap ของ `eth0` ฝั่ง A หลังขั้น 5–7) | kernel A | 51.24 |
+| `frame_rx_B_eth0` | 8 ขา RX (tap ของ `eth0` ฝั่ง B) | kernel B | 62.49 |
+| `rmw_take` | 12 | rmw บน thread ของ executor | 215.45 |
+| `rcl_take`, `rclcpp_take`, `callback_start`, `callback_end` | 13 | rcl → rclcpp → user code | 217.62, 219.17, 222.72, 4 353.37 |
+
+ขั้น 1 (การเรียกใน user code) และขั้น 5–7, 9–11 ไม่มี tracepoint ของตัวเองในชุดนี้
+
+**คำตอบ:** (ก) ทุก event ของ listener ใน excerpt มี `vpid = 71, vtid = 71` คือ thread เดียวกันทั้งหมด และเป็น thread หลักของ process (`vtid` = `vpid`) `rmw_take` อยู่ต่อจาก `rclcpp_executor_get_next_ready` → `rclcpp_executor_execute` บน thread นั้นแล้วตามด้วย `callback_start` จึงเกิดบน thread ของ executor ไม่ใช่บน receive thread `dds.udp.<port>` ของ Fast DDS (thread นั้นไม่มี event `ros2:*` เลยเพราะ tracepoint อยู่ใน rclcpp, rcl และ rmw เท่านั้น) ตรงกับขั้น 12 ของ[ภาค 4 §0.4](04_architectures.md#04-ตามการเรียก-publish-หนึ่งครั้ง) และข้อ 3 ของ[ภาค 3 §7.2.3](03_wire_experiments.md#723-ผล-การกระจายใน-run-เดียวกัน-n--35-n--539-v) (ข) ช่วง "frame ที่ B → `rmw_take`" รวมขา RX ของขั้น 8 หลัง tap, ขั้น 9 (ปลุก receive thread, `recvmsg`, parse RTPS), 10 (reader history), 11 (แจ้งและปลุก executor) และ 12 ซึ่งรวม take + deserialize ด้วยเพราะ tracepoint `rmw_take` ถูกบันทึกหลัง take เสร็จ ([ภาค 3 §7.2.4](03_wire_experiments.md#724-เทียบกับแบบจำลอง-latency-ของภาค-2-61)) ยาว 152.96 µs ใน sample 10 และ median **258.0 µs** (84.2–331.7, n = 35) (ค) 113.9 + 258.0 = 371.9 µs จาก median 404.3 µs ของ `rclcpp_publish` → `callback_start` คือ **92.0%** (เป็นผลรวมของ median สองช่วงหารด้วย median ของทั้งเส้น ไม่ใช่ median ของสัดส่วนต่อ sample) ตรงกับ "ราว 92%" ใน §7.2.3 ข้อ 1 แยกต่อไม่ได้เพราะงานทั้งหมดในสองช่วงนี้อยู่ใน kernel และใน thread ของ Fast DDS ที่ ros2_tracing ไม่ได้ฝัง tracepoint ต้องใช้ kernel tracing (`sched:*`, `sock:*`) ซึ่งเครื่องนี้ปิดไว้สำหรับผู้ใช้ทั่วไป ([ภาค 3 §7.2.5](03_wire_experiments.md#725-ข้อจำกัด)) ข้อจำกัด: run เดียวบน `veth` รวม overhead ของ tracing และ tcpdump ใช้บอกขนาดของช่วงเท่านั้น ไม่ใช่ benchmark
+
+### 4.5 action หนึ่งตัวมี DDS endpoint กี่ตัว
+
+รันเมื่อ 2026-11-29
+
+```bash
+python3 -I ros2_lyrical/tools/rtps_peek.py sedp $C/exp1_fastdds_default.pcap | grep '/talker/get_parameters[RR]' | cut -d'|' -f1
+for f in $C/*.pcap $C/*.pcap.gz; do printf '%s %s\n' "${f##*/}" "$(zcat -f "$f" | grep -a -c -e _action -e fibonacci)"; done | grep -v ' 0$'
+zcat $C/exp15_sros2_enforce.pcap.gz | LC_ALL=C strings -n 6 | LC_ALL=C grep -e '_action' | sort | uniq -c
+grep -rlI -e _action -e fibonacci $C/results $C/scripts; echo "grep rc=$?"
+```
+```
+frame 32 1795512496.541669 172.20.0.3 -> 172.20.0.2 DATA(r) SN 2 endpoint 00.00.04.04 topic 'rq/talker/get_parametersRequest' type GetParameters_Request_ 
+frame 33 1795512496.541740 172.20.0.3 -> 172.20.0.2 DATA(w) SN 3 endpoint 00.00.05.03 topic 'rr/talker/get_parametersReply' type GetParameters_Response_ 
+exp15_sros2_enforce.pcap.gz 32
+      4             <topic>rq/*/_action/cancel_goalRequest</topic>
+      4             <topic>rq/*/_action/get_resultRequest</topic>
+      4             <topic>rq/*/_action/send_goalRequest</topic>
+      4             <topic>rr/*/_action/cancel_goalReply</topic>
+      4             <topic>rr/*/_action/get_resultReply</topic>
+      4             <topic>rr/*/_action/send_goalReply</topic>
+      4             <topic>rt/*/_action/feedback</topic>
+      4             <topic>rt/*/_action/status</topic>
+grep rc=1
+```
+
+(ก) ชื่อ DDS topic ได้จากการรวมกฎสองข้อของ[ภาค 4 §3](04_architectures.md#3-topic--service--action-บน-middleware) (service `/x` → `rq/xRequest` + `rr/xReply`, topic `/x` → `rt/x`) กับชื่อ `_action/*` ของ action **[K: ยังไม่ได้เห็นบนสาย]**
+
+| DDS topic | ROS | server | client |
+|---|---|---|---|
+| `rq/fibonacci/_action/send_goalRequest` | service `send_goal` | reader | writer |
+| `rr/fibonacci/_action/send_goalReply` | service `send_goal` | writer | reader |
+| `rq/fibonacci/_action/cancel_goalRequest` | service `cancel_goal` | reader | writer |
+| `rr/fibonacci/_action/cancel_goalReply` | service `cancel_goal` | writer | reader |
+| `rq/fibonacci/_action/get_resultRequest` | service `get_result` | reader | writer |
+| `rr/fibonacci/_action/get_resultReply` | service `get_result` | writer | reader |
+| `rt/fibonacci/_action/feedback` | topic | writer | reader |
+| `rt/fibonacci/_action/status` | topic | writer | reader |
+
+ฝั่งละ **8** endpoint (server: reader 3 + writer 5, client: writer 3 + reader 5) รวม 16 ตรงกับ §3
+
+**คำตอบ:** (ข) ไม่มี pcap ใดใน repo ที่มี action: ไม่พบ `fibonacci` เลย และ `_action` พบเฉพาะใน `exp15` ซึ่งเป็น permissions XML ที่ SROS2 ส่งเป็นข้อความเปิดใน handshake ([ภาค 3 §2.4](03_wire_experiments.md#24-sros2-enforce-บนสาย-การทดลองที่-15)) เป็นรูปแบบชื่อแบบ wildcard ที่อนุญาต ไม่ใช่ endpoint ที่มีอยู่จริง แม้รูปแบบทั้ง 8 จะตรงกับคอลัมน์แรกของตาราง และไม่มีไฟล์ใน `results/` หรือ `scripts/` ที่กล่าวถึง action ส่วนกฎของ service เห็นได้บางส่วนจาก parameter service ใน `exp1`: service `/talker/get_parameters` ของ talker (172.20.0.3) ประกาศเป็น `DATA(r)` ของ `rq/talker/get_parametersRequest` + `DATA(w)` ของ `rr/talker/get_parametersReply` คือ server ของหนึ่ง service = reader 1 + writer 1 [V: `exp1`] แต่ capture ไม่มีฝั่ง client และไม่มี request/reply จริง ตัวเลข 8 จึงเป็น**คำทำนาย**จาก §3 [K] ไม่ใช่ผลวัด (ค) แถวในตาราง[§0.3](04_architectures.md#03-แผนที่-แนวคิด--ชั้น--อ่านต่อ--ผลวัด) ที่ยังไม่ได้วัด: service, action; parameter (เห็นเพียงว่ามี publisher ของ `/parameter_events`); intra-process, composition; lifecycle node, launch, ros2 daemon, tf2, rosbag2 และแถว executor ที่ยังไม่ได้เทียบ executor แต่ละชนิด แผนวัดจำนวน endpoint ของ action:
+
+1. **setup:** 2 container บน network เดียวกันแบบ `run_qos.sh` (ใช้ helper ใน `lib.sh`, `tcpdump -i eth0 -U udp` ที่ฝั่งรับ และ `filter_pcap` ก่อนเผยแพร่) container A รัน action server, B รัน client ที่ส่ง goal หนึ่งครั้ง ต้องเขียน node rclpy ขนาดเล็กเองแบบ `qos_pub.py`/`qos_sub.py` และต้องตรวจก่อนว่า image มี package ที่นิยาม action type หรือไม่ (`apt-pins.txt` และ `apt-pins-extra.txt` ไม่มี package ที่ชื่อมี action หรือ example; `example_interfaces` ที่มี `Fibonacci` เป็น [K] และอาจต้องเพิ่มใน `Dockerfile.extra`)
+2. **นับ:** `pk sedp out/<case>.pcap | grep _action | awk '{print $4, $7, $13}' | sort | uniq -c` ต้องกรองด้วย `_action` เพราะ node ทุกตัวมี parameter service ของตัวเองอยู่แล้ว (ใน `exp1` คู่ `rq/talker/…` + `rr/talker/…` มี 7 service ต่อ node)
+3. **ผลที่คาด:** จาก IP ของ server `DATA(r)` 3 บรรทัด (`rq/…`) + `DATA(w)` 5 บรรทัด (`rr/…`, `rt/…`) และจาก client สลับกัน ชื่อตามตารางข้างบน ถ้าจำนวนหรือชื่อต่างไปแสดงว่า §3 ต้องแก้
+4. **ต่อยอด:** `pk stats` นับ DATA ต่อ writer ของ `feedback`/`status` และทำซ้ำด้วย `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` (image `exp-extra`) เพื่อดูว่าการแปลงชื่อเหมือนกันข้าม DDS vendor หรือไม่
