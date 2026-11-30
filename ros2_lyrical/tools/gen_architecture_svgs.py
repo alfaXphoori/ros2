@@ -322,6 +322,83 @@ def intrahost_svg():
     return '\n'.join(o)
 
 
+def interhost_svg():
+    W, H = 1000, 620
+    o = head(W, H, 'Different hosts, four data paths: both kernels, every time',
+             'publisher on host A → subscriber on host B · copies counted as in data-paths.html (r8169 rx copy included)',
+             'Inter-host data paths in ROS 2 Lyrical: DDS UDP, image RELIABLE, image BEST_EFFORT and Zenoh TCP')
+    lanes = [
+        ('DDS UDP · small msg', 'Fast DDS default · unicast :7411', C['blue'],
+         ['CDR', 'sendmsg'], ['NIC rx', 'recvmsg', 'deser.'], 5, '198 B frame per sample · payload 3.3% of bytes', None),
+        ('image · RELIABLE', '921 648 B · 15 DATA_FRAG', C['accent'],
+         ['CDR', 'sendmsg'], ['NIC rx', 'recvmsg', 'frag→1', 'deser.'], 6, '5/5 images · NACK_FRAG resend · +29% traffic', 'nack'),
+        ('image · BEST_EFFORT', 'same image, no resend', C['red'],
+         ['CDR', 'sendmsg'], ['NIC rx', 'recvmsg', 'frag→1', 'deser.'], 6, 'default rcvbuf 13/20 · SO_RCVBUF 4 MiB 20/20', 'drop'),
+        ('Zenoh TCP', 'router :7447 = discovery only', C['amber'],
+         ['CDR', 'send'], ['NIC rx', 'recv', 'deser.'], 5, '161 B frame per sample · 37 B shorter than RTPS', 'router'),
+    ]
+    xa0, xa1, xw0, xw1, xb0, xb1 = 290, 530, 548, 604, 620, 900
+    y0, lh = 116, 116
+    dur = 5
+    o += [text((xa0 + xa1) / 2, 100, 'host A · user → kernel', 11.5, C['ink'], 700, family=MONO, anchor='middle'),
+          text((xw0 + xw1) / 2, 100, 'wire', 11.5, C['ink'], 700, family=MONO, anchor='middle'),
+          text((xb0 + xb1) / 2, 100, 'host B · kernel → user', 11.5, C['ink'], 700, family=MONO, anchor='middle'),
+          rect(xw0, 106, xw1 - xw0, 4 * lh - 4, C['gysoft'], rx=6, extra='opacity=".8"')]
+    for k, (name, sub, col, sa, sb, copies, note, extra) in enumerate(lanes):
+        y = y0 + k * lh
+        o += [rect(30, y, 940, lh - 12, C['card'], C['line'], 12, 1.2), rect(30, y, 8, lh - 12, col, rx=4),
+              text(50, y + 30, name, 14, col, 700), text(50, y + 50, sub, 10.2, C['ink'], family=MONO),
+              text(50, y + 74, note, 10.2, C['faint'], family=MONO)]
+        cy = y + 42
+        o += [line(xa0, cy, xb1, cy, col, 2, 'opacity=".35"'),
+              line(xw0 + 6, cy, xw1 - 6, cy, col, 3, 'class="march"')]
+        xs = [xa0 + (xa1 - xa0) * (i + 0.5) / len(sa) for i in range(len(sa))] + \
+             [xb0 + (xb1 - xb0) * (i + 0.5) / len(sb) for i in range(len(sb))]
+        steps = sa + sb
+        for i, s in enumerate(steps):
+            bw = max(62, len(s) * 7.4 + 16)
+            o += [rect(xs[i] - bw / 2, cy - 15, bw, 30, C['rsoft'], C['red'], 7, 1.4),
+                  text(xs[i], cy + 4, s, 11, C['navy'], 700, family=MONO, anchor='middle')]
+            a = (xs[i] - xa0 + 10) / (xb1 - xa0 + 20)
+            o.append(f'<text x="{xs[i]:.1f}" y="{cy - 20}" font-family="{MONO}" font-size="10.5" font-weight="700" fill="{C["red"]}" '
+                     f'text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="{dur}s" repeatCount="indefinite" '
+                     f'calcMode="discrete" keyTimes="0;{a * 0.6:.3f};{min(a * 0.6 + 0.2, 0.99):.3f};1" values="0;1;0;0"/></text>')
+        p = f'M{xa0 - 10} {cy} L{xb1 + 10} {cy}'
+        if extra == 'drop':
+            # some images never reach user space: the datagram dies at the full socket queue (recvmsg box)
+            xd = xs[len(sa) + 1]
+            pd = f'M{xa0 - 10} {cy} L{xd:.1f} {cy}'
+            o.append(f'<circle r="7" fill="{col}" stroke="#fff" stroke-width="2"><animateMotion dur="{dur}s" repeatCount="indefinite" '
+                     f'keyPoints="0;1;1" keyTimes="0;0.5;1" calcMode="linear" path="{pd}"/>'
+                     f'<animate attributeName="opacity" dur="{dur}s" repeatCount="indefinite" calcMode="discrete" '
+                     f'keyTimes="0;0.5;1" values="1;0;0"/></circle>')
+            o.append(f'<text x="{xd:.1f}" y="{cy + 32}" font-family="{MONO}" font-size="10.5" font-weight="700" fill="{C["red"]}" '
+                     f'text-anchor="middle" opacity="0">✕ rcvbuf full → whole image lost<animate attributeName="opacity" dur="{dur}s" '
+                     f'repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.5;0.9;1" values="0;1;0;0"/></text>')
+        else:
+            o.append(f'<circle r="7" fill="{col}" stroke="#fff" stroke-width="2"><animateMotion dur="{dur}s" repeatCount="indefinite" '
+                     f'keyPoints="0;1;1" keyTimes="0;0.6;1" calcMode="linear" path="{p}"/></circle>')
+        if extra == 'nack':
+            xr = xs[len(sa) + 1]
+            pn = f'M{xr:.1f} {cy + 26} L{xs[1]:.1f} {cy + 26}'
+            o += [line(xs[1], cy + 26, xr, cy + 26, C['amdeep'], 1.2, 'stroke-dasharray="4 4" opacity=".5"'),
+                  text((xs[1] + xr) / 2, cy + 40, 'NACK_FRAG → resend missing fragments', 10, C['amdeep'], 700, family=MONO, anchor='middle')]
+            o.append(f'<circle r="5" fill="{C["amber"]}" stroke="#fff" stroke-width="1.5" opacity="0">'
+                     f'<animateMotion dur="{dur}s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.62;0.85;1" '
+                     f'calcMode="linear" path="{pn}"/><animate attributeName="opacity" dur="{dur}s" repeatCount="indefinite" '
+                     f'calcMode="discrete" keyTimes="0;0.62;0.85;1" values="0;1;0;0"/></circle>')
+        if extra == 'router':
+            o += [text((xw0 + xw1) / 2, cy + 34, 'P2P TCP', 9.5, C['amdeep'], 700, family=MONO, anchor='middle'),
+                  text((xw0 + xw1) / 2, cy + 46, 'not via router', 9, C['amdeep'], family=MONO, anchor='middle')]
+        o += [f'<circle cx="{xb1 + 40}" cy="{cy + 6}" r="20" fill="{C["red"]}"/>',
+              text(xb1 + 40, cy + 12, str(copies), 17, '#fff', 700, anchor='middle'),
+              text(xb1 + 40, cy + 40, 'copies', 9.5, C['ink'], family=MONO, anchor='middle')]
+    o += [text(40, H - 22, 'red = payload copy by the CPU · no zero-copy across hosts: CDR + kernel on both sides · '
+               'numbers from part 3 captures (24 Nov 2026, veth)', 10.6, C['ink'], family=MONO)]
+    o.append('</svg>')
+    return '\n'.join(o)
+
+
 # ---------------------------------------------------------------- 5. deployment / fleet
 def deployment_svg():
     W, H = 1000, 820
@@ -663,6 +740,7 @@ SVGS = {
     'anim-arch-discovery.svg': discovery_svg,
     'anim-arch-comm-patterns.svg': patterns_svg,
     'anim-arch-intrahost-datapaths.svg': intrahost_svg,
+    'anim-arch-interhost-datapaths.svg': interhost_svg,
     'anim-arch-deployment.svg': deployment_svg,
     'anim-arch-security.svg': security_svg,
 }

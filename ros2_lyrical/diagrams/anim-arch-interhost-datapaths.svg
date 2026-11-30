@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="1000" height="620" role="img">
+<title>Inter-host data paths in ROS 2 Lyrical: DDS UDP, image RELIABLE, image BEST_EFFORT and Zenoh TCP</title>
+<style>.march{stroke-dasharray:6 6;animation:m 1s linear infinite}@keyframes m{to{stroke-dashoffset:-24}}.pulse{animation:p 1.6s ease-in-out infinite}@keyframes p{50%{opacity:.35}}</style>
+<rect x="0" y="0" width="1000" height="620" rx="18" fill="#f6f8fa" stroke="none" stroke-width="1.2" />
+<text x="40" y="46" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="24" font-weight="700" fill="#0f2239" text-anchor="start" >Different hosts, four data paths: both kernels, every time</text>
+<text x="40" y="70" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="12.5" font-weight="400" fill="#8c959f" text-anchor="start" >publisher on host A → subscriber on host B · copies counted as in data-paths.html (r8169 rx copy included)</text>
+<text x="410.0" y="100" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11.5" font-weight="700" fill="#57606a" text-anchor="middle" >host A · user → kernel</text>
+<text x="576.0" y="100" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11.5" font-weight="700" fill="#57606a" text-anchor="middle" >wire</text>
+<text x="760.0" y="100" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11.5" font-weight="700" fill="#57606a" text-anchor="middle" >host B · kernel → user</text>
+<rect x="548" y="106" width="56" height="460" rx="6" fill="#eaeef2" stroke="none" stroke-width="1.2" opacity=".8"/>
+<rect x="30" y="116" width="940" height="104" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2" />
+<rect x="30" y="116" width="8" height="104" rx="4" fill="#2c5f9e" stroke="none" stroke-width="1.2" />
+<text x="50" y="146" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="14" font-weight="700" fill="#2c5f9e" text-anchor="start" >DDS UDP · small msg</text>
+<text x="50" y="166" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.2" font-weight="400" fill="#57606a" text-anchor="start" >Fast DDS default · unicast :7411</text>
+<text x="50" y="190" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.2" font-weight="400" fill="#8c959f" text-anchor="start" >198 B frame per sample · payload 3.3% of bytes</text>
+<line x1="290" y1="158" x2="900" y2="158" stroke="#2c5f9e" stroke-width="2" opacity=".35"/>
+<line x1="554" y1="158" x2="598" y2="158" stroke="#2c5f9e" stroke-width="3" class="march"/>
+<rect x="319.0" y="143" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="350.0" y="162" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >CDR</text>
+<text x="350.0" y="138" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.067;0.267;1" values="0;1;0;0"/></text>
+<rect x="436.1" y="143" width="67.80000000000001" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="470.0" y="162" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >sendmsg</text>
+<text x="470.0" y="138" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.181;0.381;1" values="0;1;0;0"/></text>
+<rect x="635.6666666666666" y="143" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="666.6666666666666" y="162" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >NIC rx</text>
+<text x="666.7" y="138" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.368;0.568;1" values="0;1;0;0"/></text>
+<rect x="726.1" y="143" width="67.80000000000001" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="760.0" y="162" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >recvmsg</text>
+<text x="760.0" y="138" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.457;0.657;1" values="0;1;0;0"/></text>
+<rect x="822.3333333333334" y="143" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="853.3333333333334" y="162" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >deser.</text>
+<text x="853.3" y="138" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.546;0.746;1" values="0;1;0;0"/></text>
+<circle r="7" fill="#2c5f9e" stroke="#fff" stroke-width="2"><animateMotion dur="5s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.6;1" calcMode="linear" path="M280 158 L910 158"/></circle>
+<circle cx="940" cy="164" r="20" fill="#cf222e"/>
+<text x="940" y="170" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle" >5</text>
+<text x="940" y="198" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="9.5" font-weight="400" fill="#57606a" text-anchor="middle" >copies</text>
+<rect x="30" y="232" width="940" height="104" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2" />
+<rect x="30" y="232" width="8" height="104" rx="4" fill="#f86b1d" stroke="none" stroke-width="1.2" />
+<text x="50" y="262" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="14" font-weight="700" fill="#f86b1d" text-anchor="start" >image · RELIABLE</text>
+<text x="50" y="282" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.2" font-weight="400" fill="#57606a" text-anchor="start" >921 648 B · 15 DATA_FRAG</text>
+<text x="50" y="306" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.2" font-weight="400" fill="#8c959f" text-anchor="start" >5/5 images · NACK_FRAG resend · +29% traffic</text>
+<line x1="290" y1="274" x2="900" y2="274" stroke="#f86b1d" stroke-width="2" opacity=".35"/>
+<line x1="554" y1="274" x2="598" y2="274" stroke="#f86b1d" stroke-width="3" class="march"/>
+<rect x="319.0" y="259" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="350.0" y="278" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >CDR</text>
+<text x="350.0" y="254" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.067;0.267;1" values="0;1;0;0"/></text>
+<rect x="436.1" y="259" width="67.80000000000001" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="470.0" y="278" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >sendmsg</text>
+<text x="470.0" y="254" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.181;0.381;1" values="0;1;0;0"/></text>
+<rect x="624.0" y="259" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="655.0" y="278" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >NIC rx</text>
+<text x="655.0" y="254" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.357;0.557;1" values="0;1;0;0"/></text>
+<rect x="691.1" y="259" width="67.80000000000001" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="725.0" y="278" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >recvmsg</text>
+<text x="725.0" y="254" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.424;0.624;1" values="0;1;0;0"/></text>
+<rect x="764.0" y="259" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="795.0" y="278" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >frag→1</text>
+<text x="795.0" y="254" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.490;0.690;1" values="0;1;0;0"/></text>
+<rect x="834.0" y="259" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="865.0" y="278" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >deser.</text>
+<text x="865.0" y="254" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.557;0.757;1" values="0;1;0;0"/></text>
+<circle r="7" fill="#f86b1d" stroke="#fff" stroke-width="2"><animateMotion dur="5s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.6;1" calcMode="linear" path="M280 274 L910 274"/></circle>
+<line x1="470.0" y1="300" x2="725.0" y2="300" stroke="#9a5b00" stroke-width="1.2" stroke-dasharray="4 4" opacity=".5"/>
+<text x="597.5" y="314" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10" font-weight="700" fill="#9a5b00" text-anchor="middle" >NACK_FRAG → resend missing fragments</text>
+<circle r="5" fill="#e2962a" stroke="#fff" stroke-width="1.5" opacity="0"><animateMotion dur="5s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.62;0.85;1" calcMode="linear" path="M725.0 300 L470.0 300"/><animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.62;0.85;1" values="0;1;0;0"/></circle>
+<circle cx="940" cy="280" r="20" fill="#cf222e"/>
+<text x="940" y="286" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle" >6</text>
+<text x="940" y="314" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="9.5" font-weight="400" fill="#57606a" text-anchor="middle" >copies</text>
+<rect x="30" y="348" width="940" height="104" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2" />
+<rect x="30" y="348" width="8" height="104" rx="4" fill="#cf222e" stroke="none" stroke-width="1.2" />
+<text x="50" y="378" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="14" font-weight="700" fill="#cf222e" text-anchor="start" >image · BEST_EFFORT</text>
+<text x="50" y="398" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.2" font-weight="400" fill="#57606a" text-anchor="start" >same image, no resend</text>
+<text x="50" y="422" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.2" font-weight="400" fill="#8c959f" text-anchor="start" >default rcvbuf 13/20 · SO_RCVBUF 4 MiB 20/20</text>
+<line x1="290" y1="390" x2="900" y2="390" stroke="#cf222e" stroke-width="2" opacity=".35"/>
+<line x1="554" y1="390" x2="598" y2="390" stroke="#cf222e" stroke-width="3" class="march"/>
+<rect x="319.0" y="375" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="350.0" y="394" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >CDR</text>
+<text x="350.0" y="370" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.067;0.267;1" values="0;1;0;0"/></text>
+<rect x="436.1" y="375" width="67.80000000000001" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="470.0" y="394" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >sendmsg</text>
+<text x="470.0" y="370" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.181;0.381;1" values="0;1;0;0"/></text>
+<rect x="624.0" y="375" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="655.0" y="394" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >NIC rx</text>
+<text x="655.0" y="370" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.357;0.557;1" values="0;1;0;0"/></text>
+<rect x="691.1" y="375" width="67.80000000000001" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="725.0" y="394" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >recvmsg</text>
+<text x="725.0" y="370" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.424;0.624;1" values="0;1;0;0"/></text>
+<rect x="764.0" y="375" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="795.0" y="394" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >frag→1</text>
+<text x="795.0" y="370" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.490;0.690;1" values="0;1;0;0"/></text>
+<rect x="834.0" y="375" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="865.0" y="394" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >deser.</text>
+<text x="865.0" y="370" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.557;0.757;1" values="0;1;0;0"/></text>
+<circle r="7" fill="#cf222e" stroke="#fff" stroke-width="2"><animateMotion dur="5s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.5;1" calcMode="linear" path="M280 390 L725.0 390"/><animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.5;1" values="1;0;0"/></circle>
+<text x="725.0" y="422" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">✕ rcvbuf full → whole image lost<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.5;0.9;1" values="0;1;0;0"/></text>
+<circle cx="940" cy="396" r="20" fill="#cf222e"/>
+<text x="940" y="402" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle" >6</text>
+<text x="940" y="430" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="9.5" font-weight="400" fill="#57606a" text-anchor="middle" >copies</text>
+<rect x="30" y="464" width="940" height="104" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2" />
+<rect x="30" y="464" width="8" height="104" rx="4" fill="#e2962a" stroke="none" stroke-width="1.2" />
+<text x="50" y="494" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="14" font-weight="700" fill="#e2962a" text-anchor="start" >Zenoh TCP</text>
+<text x="50" y="514" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.2" font-weight="400" fill="#57606a" text-anchor="start" >router :7447 = discovery only</text>
+<text x="50" y="538" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.2" font-weight="400" fill="#8c959f" text-anchor="start" >161 B frame per sample · 37 B shorter than RTPS</text>
+<line x1="290" y1="506" x2="900" y2="506" stroke="#e2962a" stroke-width="2" opacity=".35"/>
+<line x1="554" y1="506" x2="598" y2="506" stroke="#e2962a" stroke-width="3" class="march"/>
+<rect x="319.0" y="491" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="350.0" y="510" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >CDR</text>
+<text x="350.0" y="486" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.067;0.267;1" values="0;1;0;0"/></text>
+<rect x="439.0" y="491" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="470.0" y="510" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >send</text>
+<text x="470.0" y="486" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.181;0.381;1" values="0;1;0;0"/></text>
+<rect x="635.6666666666666" y="491" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="666.6666666666666" y="510" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >NIC rx</text>
+<text x="666.7" y="486" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.368;0.568;1" values="0;1;0;0"/></text>
+<rect x="729.0" y="491" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="760.0" y="510" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >recv</text>
+<text x="760.0" y="486" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.457;0.657;1" values="0;1;0;0"/></text>
+<rect x="822.3333333333334" y="491" width="62" height="30" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.4" />
+<text x="853.3333333333334" y="510" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="11" font-weight="700" fill="#0f2239" text-anchor="middle" >deser.</text>
+<text x="853.3" y="486" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.5" font-weight="700" fill="#cf222e" text-anchor="middle" opacity="0">copy<animate attributeName="opacity" dur="5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.546;0.746;1" values="0;1;0;0"/></text>
+<circle r="7" fill="#e2962a" stroke="#fff" stroke-width="2"><animateMotion dur="5s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.6;1" calcMode="linear" path="M280 506 L910 506"/></circle>
+<text x="576.0" y="540" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="9.5" font-weight="700" fill="#9a5b00" text-anchor="middle" >P2P TCP</text>
+<text x="576.0" y="552" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="9" font-weight="400" fill="#9a5b00" text-anchor="middle" >not via router</text>
+<circle cx="940" cy="512" r="20" fill="#cf222e"/>
+<text x="940" y="518" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle" >5</text>
+<text x="940" y="546" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="9.5" font-weight="400" fill="#57606a" text-anchor="middle" >copies</text>
+<text x="40" y="598" font-family="'JetBrains Mono',Consolas,Menlo,monospace" font-size="10.6" font-weight="400" fill="#57606a" text-anchor="start" >red = payload copy by the CPU · no zero-copy across hosts: CDR + kernel on both sides · numbers from part 3 captures (24 Nov 2026, veth)</text>
+</svg>

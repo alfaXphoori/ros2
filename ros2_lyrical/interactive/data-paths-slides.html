@@ -336,6 +336,29 @@ const DECK = {
    ]
   },
   {
+   "id": "interhost",
+   "type": "diagram",
+   "appendix": false,
+   "title": "คนละเครื่อง: data path 4 ทาง",
+   "svg": "anim-arch-interhost-datapaths.svg",
+   "bullets": [
+    "ไม่มีทาง 0 copy: ผ่าน CDR + kernel ทั้งสองฝั่ง ≈ 5–6 copy",
+    "ข้อความเล็ก: DDS UDP <b>198 B</b>, Zenoh TCP <b>161 B</b> (ไม่ผ่าน router)",
+    "ภาพ RELIABLE: ขอ fragment ที่ขาดด้วย NACK_FRAG ได้ <b>5/5</b> แต่ traffic +29%",
+    "ภาพ BEST_EFFORT: rcvbuf ค่าเริ่มต้นได้ <b>13/20</b>, <code>SO_RCVBUF</code> 4 MiB ได้ <b>20/20</b>"
+   ],
+   "links": [
+    {
+     "label": "ภาค 3 §2",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#2-packet-บนสาย-หนึ่ง-sample-ผ่าน-middleware-แต่ละตัว"
+    },
+    {
+     "label": "ภาค 3 §4",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#4-message-ใหญ่และ-reliability"
+    }
+   ]
+  },
+  {
    "id": "paths",
    "type": "divider",
    "appendix": false,
