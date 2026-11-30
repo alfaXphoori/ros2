@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="th" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="สไลด์สรุป network stack ของ ROS 2 Lyrical พร้อม diagram แบบเคลื่อนไหว">
+<title>สไลด์ ROS 2 Lyrical</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* Slide deck companion to data-paths.html: same tokens, fonts and theme key. One slide at a time, 16:9-oriented. */
+:root{
+  --bg:#f2f4f7; --panel:#ffffff; --sunk:#e9edf2; --fg:#17202b; --muted:#566376; --line:#d3dae3;
+  --user:#2f66c9; --kern:#a8700f; --hw:#6a58a8; --shm:#0d8577; --gpu:#2c8c4b;
+  --data:#2f66c9; --ctrl:#8a45c9; --drop:#cc3d33;
+  --f-body:"IBM Plex Sans Thai",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --stage-bg:#f6f8fa;   /* the diagrams paint this fixed light card themselves */
+  color-scheme:light;
+  /* --u: 1% of the largest 16:9 box that fits the viewport (12.8px at 1280x720, 19.2px at 1920x1080) */
+  --u:min(1vw,1.7778vh);
+  --fit:1;
+}
+@supports (height:1dvh){:root{--u:min(1vw,1.7778dvh)}}
+:root[data-theme="dark"]{
+  --bg:#0f141a; --panel:#161d26; --sunk:#1c2530; --fg:#e4e9ef; --muted:#97a5b6; --line:#2a3542;
+  --user:#6d9eff; --kern:#e0a645; --hw:#a594e8; --shm:#3cc0b0; --gpu:#5cc882;
+  --data:#6d9eff; --ctrl:#bb8af2; --drop:#f26a5e; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);line-height:1.55}
+code{font-family:var(--f-mono);font-size:.86em;padding:0 .25em;border-radius:.25em;background:var(--sunk)}
+a{color:var(--data)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--data);outline-offset:2px}
+
+/* App shell: slide area + slim bottom bar */
+#app{position:fixed;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+#viewport{position:relative;min-height:0;min-width:0}
+
+/* Slide */
+.slide{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  gap:calc(1.3*var(--u));padding:calc(2*var(--u)) calc(3*var(--u)) calc(1.2*var(--u));
+  padding-left:max(calc(3*var(--u)),env(safe-area-inset-left,0px));padding-right:max(calc(3*var(--u)),env(safe-area-inset-right,0px))}
+.slide.enter{animation:enter .32s ease-out}
+@keyframes enter{from{opacity:0;transform:translateY(calc(.6*var(--u)))}}
+@media (prefers-reduced-motion:reduce){.slide.enter{animation:none}}
+
+.s-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:calc(.3*var(--u)) calc(1.4*var(--u));min-width:0}
+.s-head h1{flex:1 1 auto;min-width:0}
+.s-head .seg{align-self:center;font-size:max(13px,calc(1.1*var(--u)))}
+.kicker{display:flex;align-items:center;gap:calc(.8*var(--u));font-family:var(--f-mono);font-size:max(12px,calc(1.05*var(--u)));color:var(--muted);line-height:1.4}
+.kicker .num{color:var(--data);font-weight:600}
+.tag{font-family:var(--f-body);font-weight:600;font-size:.92em;padding:.05em .7em;border-radius:999px;
+  background:color-mix(in srgb,var(--ctrl) 14%,transparent);color:var(--ctrl)}
+h1{margin:0;font-weight:700;font-size:max(min(26px,calc(2.75*var(--u))),calc(2.75*var(--u)));line-height:1.4;text-wrap:balance}
+
+/* Diagram slide body: stage + bullet column */
+.s-body{min-height:0;min-width:0}
+/* JS sets --stage-w from the diagram's aspect ratio so portrait diagrams do not leave a gap; default 66/34 */
+.s-body.diagram{display:grid;grid-template-columns:minmax(0,var(--stage-w,1fr)) minmax(0,1fr);gap:calc(2.4*var(--u))}
+.stage{position:relative;min-height:0;min-width:0;width:100%;height:100%}
+/* <object> scales the SVG with preserveAspectRatio (contain) and centres it; the SVG paints its own rounded light card */
+.stage object,.stage img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;border:0}
+.stage .hit{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;margin:0;background:transparent;cursor:zoom-in;border-radius:12px}
+:root.zoom .stage .hit{cursor:zoom-out}
+:root[data-theme="dark"] .stage object,:root[data-theme="dark"] .stage img{filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
+.bar kbd{font-family:var(--f-mono);font-size:.85em;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:.15em .8em;cursor:pointer;line-height:1.5}
+.seg button[aria-pressed="true"]{background:var(--data);color:var(--panel);font-weight:600}
+
+.side{min-height:0;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center;justify-content:safe center;gap:calc(1.4*var(--u))}
+.side.scroll{overflow-y:auto}
+.bfont{font-size:max(min(22px,calc(1.75*var(--u))),calc(1.75*var(--u)*var(--fit)))}
+ul.bul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.7em;line-height:1.55;text-wrap:pretty}
+ul.bul li{position:relative;padding-left:1.05em;min-width:0;overflow-wrap:anywhere}
+ul.bul code{white-space:normal;overflow-wrap:anywhere}
+ul.bul li::before{content:"";position:absolute;left:0;top:.62em;width:.42em;height:.42em;border-radius:2px;background:var(--data)}
+ul.bul b{color:var(--data);font-weight:600}
+.more{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4em .9em;font-size:.62em;color:var(--muted);line-height:1.5}
+.more a{font-family:var(--f-mono);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--data) 40%,transparent)}
+.more a:hover{border-bottom-color:var(--data)}
+.foot{font-size:max(12px,calc(1.05*var(--u)));color:var(--muted);line-height:1.5;text-wrap:pretty}
+.foot:empty{display:none}
+
+/* Zoom: diagram takes the whole body, bullets hidden, header compact */
+:root.zoom .s-body.diagram{grid-template-columns:minmax(0,1fr)!important}
+:root.zoom .s-body.diagram .side{display:none}
+:root.zoom .slide.t-diagram{gap:calc(.6*var(--u));padding-top:calc(1*var(--u))}
+:root.zoom .slide.t-diagram h1{font-size:max(18px,calc(1.7*var(--u)))}
+:root.zoom .slide.t-diagram .foot{display:none}
+
+/* Numbers slide */
+.s-body.numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:calc(1.4*var(--u))}
+.tile{position:relative;display:flex;flex-direction:column;justify-content:center;gap:calc(.4*var(--u));min-width:0;min-height:0;
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:calc(1.4*var(--u)) calc(1.8*var(--u));color:var(--fg);text-decoration:none;overflow:hidden}
+a.tile:hover{border-color:var(--data)}
+a.tile::after{content:"\2197";position:absolute;top:calc(.8*var(--u));right:calc(1*var(--u));font-family:var(--f-mono);color:var(--muted);font-size:max(12px,calc(1.2*var(--u)))}
+.tile .v{font-family:var(--f-mono);font-weight:600;white-space:nowrap;color:var(--data);line-height:1.2;font-variant-numeric:tabular-nums;
+  font-size:calc(4.6*var(--u)*var(--vfit,1))}
+.tile .l{font-size:max(min(20px,calc(1.6*var(--u))),calc(1.6*var(--u)*var(--fit)));font-weight:600;line-height:1.5;text-wrap:pretty}
+.tile .n{font-size:max(12px,calc(1.2*var(--u)*var(--fit)));color:var(--muted);line-height:1.5;text-wrap:pretty}
+.tile:nth-child(6n+2) .v{color:var(--shm)} .tile:nth-child(6n+3) .v{color:var(--kern)}
+.tile:nth-child(6n+4) .v{color:var(--ctrl)} .tile:nth-child(6n+5) .v{color:var(--drop)} .tile:nth-child(6n+6) .v{color:var(--hw)}
+
+/* Summary slide */
+.s-body.summary{display:flex;flex-direction:column;justify-content:center;justify-content:safe center;gap:calc(2.4*var(--u));overflow:hidden;max-width:calc(100*var(--u));width:100%;margin:0 auto}
+.s-body.summary.scroll{overflow-y:auto}
+.s-body.summary .bfont{font-size:max(min(22px,calc(2*var(--u))),calc(2*var(--u)*var(--fit)))}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(22*var(--u))),1fr));gap:calc(1.2*var(--u))}
+.card{display:grid;gap:calc(.2*var(--u));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:calc(1.2*var(--u)) calc(1.6*var(--u));
+  text-decoration:none;color:var(--fg);font-size:max(16px,calc(1.6*var(--u)));font-weight:600;line-height:1.45}
+.card:hover{border-color:var(--data)}
+.card span{font-family:var(--f-mono);font-weight:400;font-size:.62em;color:var(--muted);overflow-wrap:anywhere}
+.card::before{content:"\2192";color:var(--data);font-family:var(--f-mono)}
+
+/* Divider slide */
+.slide.t-divider{grid-template-rows:minmax(0,1fr) auto minmax(0,1fr)}
+.slide.t-divider .s-head{grid-row:2;flex-direction:column;align-items:center;text-align:center;gap:calc(1*var(--u))}
+.slide.t-divider h1{flex:none}
+.slide.t-divider h1{font-size:calc(5*var(--u))}
+.slide.t-divider .sub{margin:0;font-size:max(18px,calc(2*var(--u)));color:var(--muted);max-width:calc(70*var(--u));text-wrap:balance}
+
+/* Bottom bar */
+.bar{position:relative;min-width:0;display:flex;align-items:center;gap:calc(.6*var(--u));padding:calc(.45*var(--u)) calc(1.4*var(--u));
+  padding-bottom:max(calc(.45*var(--u)),env(safe-area-inset-bottom,0px));font-size:max(13px,calc(1.05*var(--u)));border-top:1px solid var(--line);background:var(--panel);color:var(--muted)}
+.bar .progress{position:absolute;left:0;top:-2px;height:3px;background:var(--data);transition:width .25s}
+@media (prefers-reduced-motion:reduce){.bar .progress{transition:none}}
+.bar a{color:var(--muted);text-decoration:none;white-space:nowrap}
+.bar a:hover{color:var(--data)}
+.bar .sp{flex:1}
+.bbtn{border:1px solid transparent;background:transparent;color:var(--muted);border-radius:8px;padding:.1em .65em;cursor:pointer;white-space:nowrap;line-height:1.6}
+.bbtn:hover{border-color:var(--line);color:var(--fg)}
+.bbtn:disabled{opacity:.4;cursor:default;border-color:transparent}
+.bbtn.nav:disabled{border-color:var(--line)}
+.bbtn.nav{font-family:var(--f-mono);border-color:var(--line);background:var(--sunk);color:var(--fg)}
+.counter{font-family:var(--f-mono);font-variant-numeric:tabular-nums;min-width:5.5em;text-align:center;color:var(--fg)}
+.deck-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+/* Transient "go to" toast and help overlay */
+.toast{position:fixed;left:50%;top:calc(2*var(--u));transform:translateX(-50%);background:var(--fg);color:var(--bg);font-family:var(--f-mono);
+  font-size:max(14px,calc(1.3*var(--u)));padding:.2em .9em;border-radius:8px;z-index:20;pointer-events:none}
+.help{position:fixed;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 70%,transparent);z-index:30}
+.help[hidden],.toast[hidden]{display:none}
+.help .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:calc(1.6*var(--u)) calc(2.2*var(--u));max-width:min(92vw,640px);font-size:max(14px,calc(1.15*var(--u)))}
+.help h2{margin:0 0 .5em;font-size:1.15em}
+.help dl{display:grid;grid-template-columns:auto 1fr;gap:.25em 1.2em;margin:0}
+.help dt{font-family:var(--f-mono);color:var(--data);white-space:nowrap}
+.help dd{margin:0}
+
+/* Narrow / portrait screens: stack diagram over bullets, allow scrolling inside the slide */
+@media screen and (max-aspect-ratio:1/1){
+  :root{--u:max(1.6vw,9px)}
+  .s-body.diagram{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(40%,1fr) auto}
+  .s-body.numbers{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .slide{overflow-y:auto}
+  .side{overflow:visible}
+  .deck-title,.bar .hide-narrow,.bar kbd{display:none}
+  .bar{gap:4px;padding-inline:8px}
+}
+
+/* Print: one slide per 16:9 landscape page, every diagram as <img> */
+#print{display:none}
+@page{size:13.333in 7.5in;margin:0}
+@media print{
+  html,body{height:auto;overflow:visible;background:var(--bg)}
+  #app,.toast,.help{display:none!important}
+  #print{display:block}
+  #print .slide{position:relative;inset:auto;width:13.333in;height:7.5in;--u:.13333in;break-after:page;page-break-after:always;animation:none;overflow:hidden}
+  #print .seg,#print .hit{display:none}
+  #print .s-body.diagram{grid-template-columns:minmax(0,62%) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
+  #print .side{overflow:hidden}
+  #print .tile .v{white-space:normal;font-size:calc(3.6*var(--u))} /* fit() cannot measure while #print is hidden on screen */
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="viewport" aria-live="polite"></main>
+  <nav class="bar" aria-label="ควบคุมสไลด์">
+    <div class="progress" id="progress"></div>
+    <a href="data-paths.html" title="กลับไปหน้าเทียบเส้นทางข้อมูลแบบละเอียด">&larr; โหมดละเอียด</a>
+    <span class="deck-title hide-narrow" id="deckTitle"></span>
+    <span class="sp"></span>
+    <button class="bbtn hide-narrow" id="helpBtn" type="button" aria-haspopup="dialog" title="ปุ่มลัด (?)">ปุ่มลัด <kbd>?</kbd></button>
+    <button class="bbtn hide-narrow" id="zoomBtn" type="button" aria-pressed="false" title="ขยาย diagram (Z)">ขยาย diagram <kbd>Z</kbd></button>
+    <button class="bbtn" id="theme" type="button" aria-pressed="false">โหมดมืด</button>
+    <button class="bbtn hide-narrow" id="fs" type="button" title="เต็มจอ (F)">เต็มจอ</button>
+    <button class="bbtn nav" id="prev" type="button" aria-label="สไลด์ก่อนหน้า">&larr;</button>
+    <span class="counter" id="counter" aria-live="off">1 / 1</span>
+    <button class="bbtn nav" id="next" type="button" aria-label="สไลด์ถัดไป">&rarr;</button>
+  </nav>
+</div>
+<div id="print" aria-hidden="true"></div>
+<div class="toast" id="toast" hidden></div>
+<div class="help" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="box">
+    <h2 id="helpTitle">ปุ่มลัด</h2>
+    <dl>
+      <dt>&rarr; Space PgDn</dt><dd>สไลด์ถัดไป</dd>
+      <dt>&larr; PgUp Backspace</dt><dd>สไลด์ก่อนหน้า</dd>
+      <dt>Home / End</dt><dd>สไลด์แรก / สุดท้าย</dd>
+      <dt>เลข + Enter</dt><dd>ไปที่สไลด์หมายเลขนั้น</dd>
+      <dt>Z / คลิก diagram</dt><dd>ขยาย diagram เต็มพื้นที่ (Esc เพื่อออก)</dd>
+      <dt>T</dt><dd>สลับ diagram ที่สอง (ถ้ามี)</dd>
+      <dt>F</dt><dd>เต็มจอ</dd>
+      <dt>D</dt><dd>สลับโหมดสว่าง / มืด</dd>
+      <dt>? / H</dt><dd>แสดง / ซ่อนหน้านี้</dd>
+    </dl>
+  </div>
+</div>
+
+<script>
+/*SLIDES-BEGIN*/
+const DECK = {
+ "slides": [
+  {
+   "id": "overview",
+   "type": "diagram",
+   "appendix": false,
+   "title": "ภาพรวมระบบ ROS 2",
+   "svg": "anim-arch-ros2-overview.svg",
+   "bullets": [
+    "ชั้นหลัก: user code → rclcpp/rclpy → rcl (C) → rmw → middleware → kernel",
+    "เปลี่ยน middleware ได้โดยไม่ build node ใหม่ (rmw เป็นชั้นกลาง)",
+    "action = 3 service + 2 topic ไม่ใช่ transport ใหม่",
+    "<code>publish()</code> หนึ่งครั้ง: <code>rcl_publish</code> → <code>rmw_publish</code> → CDR → <code>sendmsg</code>"
+   ],
+   "links": [
+    {
+     "label": "ภาค 1 §0",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/01_network_stack_deep_dive.md#0-ภาพรวมทั้งระบบของ-ros-2"
+    },
+    {
+     "label": "ภาค 1 §0.4",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/01_network_stack_deep_dive.md#04-ตามการเรียก-publish-หนึ่งครั้ง"
+    }
+   ]
+  },
+  {
+   "id": "stack",
+   "type": "diagram",
+   "appendix": false,
+   "title": "ชั้นของ network stack ใน Lyrical",
+   "svg": "anim-lyrical-stack-layers.svg",
+   "bullets": [
+    "user space: rclcpp/rclpy → rcl → rmw → typesupport (CDR) → middleware",
+    "middleware: Fast DDS 3.6 (default), Cyclone DDS 11, Zenoh, Connext 7.7",
+    "ข้าม user/kernel ด้วย <code>sendmsg</code>, <code>recvmsg</code>, <code>epoll_wait</code>, <code>futex</code>",
+    "ใหม่ใน Lyrical: <code>rosidl::Buffer</code> backend, EventsCBGExecutor"
+   ],
+   "links": [
+    {
+     "label": "ภาค 1 §1",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/01_network_stack_deep_dive.md#1-ภาพรวมแต่ละชั้น"
+    },
+    {
+     "label": "ภาค 1 §0.5",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/01_network_stack_deep_dive.md#05-ข้อเท็จจริงหลักของ-lyrical-ที่เกี่ยวกับ-network-v"
+    }
+   ]
+  },
+  {
+   "id": "osi",
+   "type": "diagram",
+   "appendix": false,
+   "title": "เทียบกับ OSI 7 layer",
+   "svg": "anim-osi-vs-ros2-lyrical.svg",
+   "bullets": [
+    "การเทียบชั้นเป็นค่าโดยประมาณ",
+    "OSI 5–7 อยู่ใน user space: rclcpp/rcl → CDR → DDS-RTPS หรือ Zenoh",
+    "OSI 2–4 อยู่ใน kernel (UDP/TCP → IP → driver) ชั้น 1 เป็น hardware",
+    "SHM, loaned messages, <code>rosidl::Buffer</code> ข้ามชั้น 1–4 ในเครื่องเดียวกัน"
+   ],
+   "links": [
+    {
+     "label": "ภาค 1 §1.1",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/01_network_stack_deep_dive.md#11-เทียบกับ-osi-7-layer"
+    }
+   ]
+  },
+  {
+   "id": "rmw-plugin",
+   "type": "diagram",
+   "appendix": false,
+   "title": "rmw เป็น plugin",
+   "svg": "anim-arch-rmw-plugin.svg",
+   "bullets": [
+    "<code>RMW_IMPLEMENTATION</code> เลือก shared library ของ rmw ตอน runtime",
+    "โค้ด node ไม่ต้อง build ใหม่ แต่พฤติกรรมบนสาย, thread และ daemon เปลี่ยน",
+    "DDS ทั้งสามเป็น peer-to-peer ไม่มีศูนย์กลาง",
+    "Zenoh ต้องมี <code>rmw_zenohd</code> สำหรับ discovery และคุยกับ DDS ตรงไม่ได้"
+   ],
+   "links": [
+    {
+     "label": "ภาค 2 §1",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/02_architectures.md#1-rmw-เป็น-plugin-middleware-4-ตัวหลัง-c-abi-เดียวกัน"
+    },
+    {
+     "label": "ภาค 1 §3",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/01_network_stack_deep_dive.md#3-rmw-และ-middleware-แต่ละตัว"
+    }
+   ]
+  },
+  {
+   "id": "intrahost",
+   "type": "diagram",
+   "appendix": false,
+   "title": "เครื่องเดียวกัน: data path 6 ทาง",
+   "svg": "anim-arch-intrahost-datapaths.svg",
+   "bullets": [
+    "intra-process: ส่ง <code>unique_ptr</code> ไม่ผ่าน rmw, 0 copy",
+    "UDP loopback ≈ 4 copy, Fast DDS SHM ≈ 3, Zenoh SHM ≈ 2",
+    "loaned message / data-sharing และ <code>rosidl::Buffer</code>: 0 copy",
+    "จำนวน copy เป็นค่าประมาณ ไม่นับ DMA และ cache traffic"
+   ],
+   "links": [
+    {
+     "label": "ภาค 2 §4",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/02_architectures.md#4-data-path-ภายในเครื่องเดียวกัน"
+    },
+    {
+     "label": "ภาค 3 §5.1",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#51-fast-dds-shm-ในเครื่องเดียวกัน-การทดลองที่-4"
+    }
+   ]
+  },
+  {
+   "id": "packet-path",
+   "type": "diagram",
+   "appendix": false,
+   "title": "packet ข้ามเครื่อง: ทาง default",
+   "svg": "anim-lyrical-packet-path.svg",
+   "bullets": [
+    "ทาง default: <code>rmw_fastrtps_cpp</code> + Fast DDS 3.6 บน UDP",
+    "① serialize เป็น CDR ใน rmw และ ⑤ deserialize กลับที่ฝั่งรับ",
+    "② <code>sendmsg</code> (copy_from_user) → ③ DMA ลงสาย → ④ <code>recvmsg</code> (copy_to_user)",
+    "datagram ใหญ่ ~64 KB แตกเป็น IP fragment 45 ชิ้นที่ MTU 1500"
+   ],
+   "links": [
+    {
+     "label": "ภาค 1 §1",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/01_network_stack_deep_dive.md#1-ภาพรวมแต่ละชั้น"
+    },
+    {
+     "label": "ภาค 1 §2.1",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/01_network_stack_deep_dive.md#21-rclcpp--rcl--rmw-k-ยืนยันโครงสร้างจาก-repo"
+    }
+   ]
+  },
+  {
+   "id": "rtps-198",
+   "type": "diagram",
+   "appendix": false,
+   "title": "หนึ่ง sample บน RTPS: 198 B",
+   "svg": "anim-rtps-packet-anatomy.svg",
+   "svgLabel": "โครงสร้าง field",
+   "svgAlt": {
+    "file": "anim-capture-rtps-198b.svg",
+    "label": "capture จริง"
+   },
+   "bullets": [
+    "frame 95 ของ exp1: <code>\"Hello World: 1\"</code> ยาว 198 B, RTPS 2.3",
+    "14 + 20 + 8 + 20 + 16 + 12 + 24 + 24 + 60 = 198 B",
+    "ข้อความ 14 ตัวอักษร แต่ statistics <code>0x80</code> อย่างเดียวยาว 60 B",
+    "ใน 14 s ข้อมูล chatter เป็นเพียง 3.3% ของ traffic ที่เหลือเป็น discovery"
+   ],
+   "links": [
+    {
+     "label": "ภาค 1 §5.4",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/01_network_stack_deep_dive.md#54-packet-จริงระดับ-byte-หนึ่ง-sample-บนสาย"
+    },
+    {
+     "label": "ภาค 3 §2.1",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#21-fast-dds-ค่าเริ่มต้น-หนึ่ง-sample-ของ-talker-การทดลองที่-1"
+    }
+   ]
+  },
+  {
+   "id": "zenoh-161",
+   "type": "diagram",
+   "appendix": false,
+   "title": "sample เดียวกันบน Zenoh: 161 B",
+   "svg": "anim-capture-zenoh-161b.svg",
+   "bullets": [
+    "<code>rmw_zenoh_cpp</code>: หนึ่ง sample = 161 B สั้นกว่า RTPS 37 B",
+    "Ethernet 14 + IP 20 + TCP 32 + Zenoh 95",
+    "ข้อมูลวิ่งบน TCP ตรงระหว่าง peer ไม่ผ่าน router",
+    "attachment ของ rmw_zenoh 33 B; CDR 23 B ไม่มี padding ท้าย"
+   ],
+   "links": [
+    {
+     "label": "ภาค 3 §2.3",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#23-zenoh-sample-เดียวกันผ่าน-rmw_zenoh_cpp-การทดลองที่-3"
+    },
+    {
+     "label": "ภาค 4 §4",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/04_wire_format_and_kernel.md#4-rmw_zenoh_cpp-บนสาย"
+    }
+   ]
+  },
+  {
+   "id": "kernel-path",
+   "type": "diagram",
+   "appendix": false,
+   "title": "เส้นทางใน Linux kernel",
+   "svg": "anim-linux-kernel-packet-path.svg",
+   "bullets": [
+    "ชื่อฟังก์ชันตรวจกับ <code>/proc/kallsyms</code> ของ Linux 7.0, driver ตัวอย่าง r8169",
+    "TX: <code>udp_sendmsg</code> → <code>ip_make_skb</code> (copy_from_user) → qdisc → driver",
+    "RX: IRQ → NAPI → GRO → tcpdump tap → <code>ip_local_deliver</code> → <code>udp_rcv</code>",
+    "<code>__udp_enqueue_schedule_skb</code>: rcvbuf เต็ม → drop <code>SOCKET_RCVBUFF</code>"
+   ],
+   "links": [
+    {
+     "label": "ภาค 1 §5.5",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/01_network_stack_deep_dive.md#55-เส้นทางใน-linux-kernel-ทีละฟังก์ชัน-tx-และ-rx"
+    },
+    {
+     "label": "ภาค 4 §5.3",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/04_wire_format_and_kernel.md#53-so_rcvbuf-นับอะไร-และทำไมภาพหายทั้งที่-cpu-ว่าง"
+    }
+   ]
+  },
+  {
+   "id": "rcvbuf",
+   "type": "diagram",
+   "appendix": false,
+   "title": "ผลการทดลอง receive buffer",
+   "svg": "anim-experiment-rcvbuf.svg",
+   "bullets": [
+    "ภาพ 640×480 BEST_EFFORT 20 ภาพ: ค่าเริ่มต้นได้ 13/20, 4 MiB ได้ 20/20",
+    "capture เห็น fragment ครบ: kernel ทิ้งตอนนำเข้า socket queue",
+    "รันซ้ำ 2026-11-27: ค่าเริ่มต้นได้ 19/20 ทิศทางเดิม แต่หายน้อยลง",
+    "sweep <code>SO_RCVBUF</code> ผู้รับ: ≥ 1 048 576 ไม่หายเลย (0/42 run)"
+   ],
+   "links": [
+    {
+     "label": "ภาค 3 §4.2",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#42-receive-buffer-ตัดสินว่าภาพจะรอดหรือไม่-การทดลองที่-57"
+    },
+    {
+     "label": "ภาค 3 §4.2.8",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#428-เทียบกับข้อสรุปเดิม"
+    }
+   ]
+  },
+  {
+   "id": "numbers",
+   "type": "numbers",
+   "appendix": false,
+   "title": "ตัวเลขสำคัญที่วัดได้",
+   "svg": null,
+   "bullets": [],
+   "numbers": [
+    {
+     "value": "754 µs",
+     "label": "latency ข้อความเล็ก (median)",
+     "note": "rclpy ข้าม container (veth); SHM 716 µs",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#71-latency-end-to-end-ที่วัดจริงด้วย-rclpy-การทดลองที่-8"
+    },
+    {
+     "value": "7.76 ms",
+     "label": "latency ภาพ 640×480 (median)",
+     "note": "RELIABLE ข้าม container; ราวครึ่งหนึ่งอยู่ใน publish()",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#713-ผลหลัก"
+    },
+    {
+     "value": "198 → 426 B",
+     "label": "หนึ่ง sample เมื่อเปิด SROS2 Enforce",
+     "note": "handshake 3 message รวม 12 150 B",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#24-sros2-enforce-บนสาย-การทดลองที่-15"
+    },
+    {
+     "value": "0/42",
+     "label": "run ที่ภาพหาย เมื่อ SO_RCVBUF ผู้รับ ≥ 1 048 576",
+     "note": "≤ 425 984: ภาพแรกหายทุก run (24/24)",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#428-เทียบกับข้อสรุปเดิม"
+    },
+    {
+     "value": "38/50",
+     "label": "RELIABLE + KEEP_LAST 1 ใต้ loss 20%",
+     "note": "ไม่มีการขอซ้ำ; KEEP_LAST 50 ได้ 50/50",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#33-history-depth-ตอนมี-packet-loss-gap"
+    },
+    {
+     "value": "300/300",
+     "label": "ข้อความถึงครบเมื่อ kill Zenoh router",
+     "note": "ต่อ router ใหม่ได้ 1.83–1.89 s หลังเริ่ม router",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#6-zenoh-router-ล้มกลางทาง-docker-kill-router-การทดลองที่-11"
+    }
+   ],
+   "links": [
+    {
+     "label": "ภาค 3 §1.1 ตารางสรุป",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#11-สรุปผลสำคัญของการทดลองที่-117"
+    }
+   ],
+   "footnote": "วัดบน veth ในเครื่องเดียว (container ต่อผ่าน Docker bridge) ไม่ใช่ NIC จริง · latency 2026-11-27 (rclpy, 30 รอบต่อ config) · rcvbuf sweep และ QoS 2026-11-27 · SROS2 2026-11-27/28 · Zenoh router 2026-11-28"
+  },
+  {
+   "id": "summary",
+   "type": "summary",
+   "appendix": false,
+   "title": "สรุป",
+   "svg": null,
+   "bullets": [
+    "สลับ middleware ด้วย <code>RMW_IMPLEMENTATION</code> แต่พฤติกรรมบนสายเปลี่ยนทั้งหมด",
+    "ข้อความเล็กเปลือง header: 14 ตัวอักษรใช้ 198 B (RTPS) / 161 B (Zenoh)",
+    "ภาพใหญ่หายที่ socket queue ไม่ใช่บนสาย: ดู <code>RcvbufErrors</code>",
+    "RELIABLE + KEEP_LAST 1 ไม่รับประกันว่าได้ทุก sample",
+    "SROS2 ปกป้อง payload และชื่อ topic แต่ SPDP ยังเป็นข้อความเปิด"
+   ],
+   "links": [
+    {
+     "label": "Lyrical Packet Lab (3D)",
+     "href": "https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/lyrical-packet-lab.html"
+    },
+    {
+     "label": "Data path explorer",
+     "href": "data-paths.html"
+    },
+    {
+     "label": "README ของชุดเอกสาร",
+     "href": "https://github.com/alfaXphoori/ros2/tree/main/ros2_lyrical"
+    }
+   ]
+  },
+  {
+   "id": "appendix",
+   "type": "divider",
+   "appendix": true,
+   "title": "ภาคผนวก",
+   "svg": null,
+   "bullets": [
+    "สถาปัตยกรรม: discovery, security, deployment และ communication patterns"
+   ],
+   "links": []
+  },
+  {
+   "id": "discovery",
+   "type": "diagram",
+   "appendix": true,
+   "title": "Discovery 3 แบบ",
+   "svg": "anim-arch-discovery.svg",
+   "bullets": [
+    "Simple discovery: SPDP multicast + SEDP ทุกคู่ traffic โตราว O(N²)",
+    "Discovery Server: client คุยกับ server เท่านั้น ข้อมูลยัง peer-to-peer",
+    "Zenoh: multicast scouting ปิด node หากันผ่าน <code>rmw_zenohd</code> (7447)",
+    "router ล้ม: session เดิมส่งต่อได้ แต่ node ใหม่หากันไม่เจอ"
+   ],
+   "links": [
+    {
+     "label": "ภาค 2 §2",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/02_architectures.md#2-discovery-architecture"
+    },
+    {
+     "label": "ภาค 3 §6",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#6-zenoh-router-ล้มกลางทาง-docker-kill-router-การทดลองที่-11"
+    }
+   ]
+  },
+  {
+   "id": "security",
+   "type": "diagram",
+   "appendix": true,
+   "title": "Security: SROS2 และ Zenoh",
+   "svg": "anim-arch-security.svg",
+   "bullets": [
+    "SROS2: keystore, enclave ต่อ process, plugin Auth/Access/Crypto",
+    "บนสาย: <code>SEC_*</code> / <code>SRTPS_*</code> ห่อ submessage; IP, port, GUID prefix ยังอ่านได้",
+    "Zenoh: TLS ต่อ hop + ACL บน router; router ตรงกลางเห็น payload",
+    "วัดจริง: handshake 12 150 B, หนึ่ง sample 198 B → 426 B"
+   ],
+   "links": [
+    {
+     "label": "ภาค 2 §6",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/02_architectures.md#6-security-architecture"
+    },
+    {
+     "label": "ภาค 3 §2.4",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#24-sros2-enforce-บนสาย-การทดลองที่-15"
+    }
+   ]
+  },
+  {
+   "id": "deployment",
+   "type": "diagram",
+   "appendix": true,
+   "title": "Deployment: หุ่นยนต์ → fleet → cloud",
+   "svg": "anim-arch-deployment.svg",
+   "bullets": [
+    "A: DDS บน LAN แยกหุ่นยนต์ด้วย <code>ROS_DOMAIN_ID</code> (port 7400 + 250·id)",
+    "domain ที่ปลอดภัยบน Linux คือ 0–101; <code>domain_bridge</code> ส่งเฉพาะ topic ที่เลือก",
+    "B: Zenoh router ต่อ cloud ด้วย TCP/TLS ขาออก จึงผ่าน NAT และ 4G/5G ได้",
+    "C: micro-ROS บน MCU ผ่าน <code>micro_ros_agent</code> (สถานะใน Lyrical ยังไม่ได้ตรวจ)"
+   ],
+   "links": [
+    {
+     "label": "ภาค 2 §5",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/02_architectures.md#5-deployment-หุ่นยนต์ตัวเดียว--fleet--cloud"
+    },
+    {
+     "label": "ภาค 2 §5.4",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/02_architectures.md#54-เทียบรูปแบบ-deployment"
+    }
+   ]
+  },
+  {
+   "id": "comm-patterns",
+   "type": "diagram",
+   "appendix": true,
+   "title": "Topic, Service, Action บน middleware",
+   "svg": "anim-arch-comm-patterns.svg",
+   "bullets": [
+    "middleware รู้จักแค่ pub/sub (DDS) หรือ pub/sub + query (Zenoh)",
+    "topic <code>/chatter</code> → DDS <code>rt/chatter</code>, Zenoh <code>0/chatter/&lt;type&gt;/&lt;hash&gt;</code>",
+    "service บน DDS = topic คู่ <code>rq/…Request</code> + <code>rr/…Reply</code>",
+    "action = 3 service + 2 topic: 16 DDS endpoint ต่อคู่ client/server"
+   ],
+   "links": [
+    {
+     "label": "ภาค 2 §3",
+     "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/02_architectures.md#3-topic--service--action-บน-middleware"
+    }
+   ]
+  }
+ ]
+};
+/*SLIDES-END*/
+
+(function(){
+'use strict';
+const DIAG='../diagrams/';
+const SL=DECK.slides, N=SL.length;
+const root=document.documentElement, $=id=>document.getElementById(id);
+const vp=$('viewport');
+const params=new URLSearchParams(location.search);
+let cur=-1, alt=false, digits='', digitTimer=0, toastTimer=0;
+
+/* ---------- helpers ---------- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Bullets may carry <b> and <code> only: escape everything, then re-enable those two tags.
+/* escape everything, keep entities the deck already wrote (&lt; &gt; &amp;), then re-enable <b>/<code> */
+const rich=s=>esc(s).replace(/&amp;(lt|gt|amp);/g,'&$1;').replace(/&lt;(\/?)(b|code)&gt;/g,'<$1$2>');
+const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;};
+const pad=n=>String(n).padStart(2,'0');
+const isExt=h=>/^https?:/i.test(h);
+function linkAttrs(a,href){a.href=href;if(isExt(href)){a.target='_blank';a.rel='noopener';}}
+
+/* ---------- diagram mounting ---------- */
+// A fresh <object> per activation gives the SVG its own document, so SMIL and CSS animations start at t=0.
+// <object> works on file:// and https without fetch/XHR; the SVG scales with its own preserveAspectRatio (contain).
+function mountDiagram(stage,file,label,asImg){
+  stage.querySelectorAll('object,img').forEach(o=>o.remove());
+  let m;
+  if(asImg){m=new Image();m.src=DIAG+file;m.alt=label;m.decoding='sync';}
+  else{
+    m=document.createElement('object');m.type='image/svg+xml';m.data=DIAG+file;
+    m.setAttribute('role','img');m.setAttribute('aria-label',label);
+    const fb=el('a',null);fb.href=DIAG+file;fb.textContent=label;m.appendChild(fb); // fallback content
+  }
+  stage.insertBefore(m,stage.firstChild);
+  const ar=AR[file];
+  if(ar)stage.dataset.ar=ar;
+  else{delete stage.dataset.ar;const p=new Image();p.onload=()=>{if(p.naturalWidth&&p.naturalHeight){AR[file]=p.naturalWidth/p.naturalHeight;
+    if(stage.isConnected&&stage.querySelector('[data="'+DIAG+file+'"],img[src$="'+file+'"]')){stage.dataset.ar=AR[file];sizeStage(stage.closest('.slide'));}}};p.src=DIAG+file;}
+}
+const AR={}; // filename -> width/height, learned from the SVG's intrinsic size
+// Give the stage exactly the width its diagram needs at full body height (capped at 70%), bullets take the rest.
+function sizeStage(scope){
+  const body=scope&&scope.querySelector('.s-body.diagram'),stage=body&&body.querySelector('.stage');
+  if(!stage)return;
+  const ar=parseFloat(stage.dataset.ar);
+  if(!ar){body.style.removeProperty('--stage-w');return;}
+  const gap=parseFloat(getComputedStyle(body).columnGap)||0,W=body.clientWidth-gap,H=body.clientHeight;
+  let w=Math.max(W*.4,Math.min(W*.70,H*ar));
+  body.style.setProperty('--stage-w',Math.floor(w)+'px');
+  fit(scope);
+  // long bullets beside a wide diagram: give the text column more room before it would need to scroll
+  const side=body.querySelector('.side');
+  while(side&&side.classList.contains('scroll')&&w>W*.45){
+    w-=W*.04;body.style.setProperty('--stage-w',Math.floor(w)+'px');fit(scope);
+  }
+}
+
+/* ---------- slide rendering (shared by screen and print) ---------- */
+function buildSlide(s,i,print){
+  const sec=el('section','slide t-'+s.type);
+  sec.setAttribute('aria-label',(i+1)+' / '+N+' '+s.title);
+  const head=el('header','s-head');
+  const k=el('div','kicker');
+  k.appendChild(el('span','num',pad(i+1)));
+  k.appendChild(el('span',null,'/ '+pad(N)));
+  if(s.appendix)k.appendChild(el('span','tag','ภาคผนวก'));
+  head.appendChild(k);
+  const h=el('h1');h.textContent=s.title;head.appendChild(h);
+  sec.appendChild(head);
+
+  if(s.type==='divider'){
+    if(s.bullets&&s.bullets[0])head.appendChild(el('p','sub',rich(s.bullets[0])));
+    sec.appendChild(el('div'));
+    return sec;
+  }
+  let body;
+  if(s.type==='numbers'){
+    body=el('div','s-body numbers');
+    (s.numbers||[]).forEach(t=>{
+      const tile=el(t.href?'a':'div','tile');
+      if(t.href)linkAttrs(tile,t.href);
+      tile.appendChild(el('div','v',esc(t.value)));
+      tile.appendChild(el('div','l',rich(t.label||'')));
+      if(t.note)tile.appendChild(el('div','n',rich(t.note)));
+      body.appendChild(tile);
+    });
+  }else if(s.type==='summary'){
+    body=el('div','s-body summary fitbox');
+    body.appendChild(bulletList(s.bullets));
+    if(s.links&&s.links.length){
+      const c=el('div','cards');
+      s.links.forEach(l=>{const a=el('a','card');linkAttrs(a,l.href);a.appendChild(document.createTextNode(l.label));
+        a.appendChild(el('span',null,esc(l.href.replace(/^https?:\/\//,''))));c.appendChild(a);});
+      body.appendChild(c);
+    }
+  }else{ // diagram
+    body=el('div','s-body diagram');
+    const stage=el('div','stage');
+    if(s.svg){
+      const hit=el('button','hit');hit.type='button';hit.setAttribute('aria-label','ขยาย diagram: '+s.title);
+      hit.addEventListener('click',toggleZoom);stage.appendChild(hit);
+      const file=(!print&&alt&&s.svgAlt)?s.svgAlt.file:s.svg;
+      mountDiagram(stage,file,s.title,print);
+      if(s.svgAlt){ // two-diagram toggle sits in the header so it stays visible in zoom mode
+        const seg=el('div','seg');seg.setAttribute('role','group');seg.setAttribute('aria-label','เลือก diagram (T)');
+        [[false,s.svgLabel||'diagram 1'],[true,s.svgAlt.label||'diagram 2']].forEach(([v,lab])=>{
+          const b=el('button');b.type='button';b.textContent=lab;b.setAttribute('aria-pressed',String(v===alt));
+          b.addEventListener('click',()=>{if(alt!==v)toggleAlt();});seg.appendChild(b);});
+        head.appendChild(seg);
+      }
+    }
+    body.appendChild(stage);
+    const side=el('div','side bfont fitbox');
+    side.appendChild(bulletList(s.bullets));
+    side.appendChild(moreLinks(s.links));
+    body.appendChild(side);
+  }
+  sec.appendChild(body);
+  const f=el('div','foot');if(s.footnote)f.innerHTML=rich(s.footnote);sec.appendChild(f);
+  return sec;
+}
+function bulletList(b){const ul=el('ul','bul bfont');(b||[]).forEach(t=>ul.appendChild(el('li',null,rich(t))));return ul;}
+function moreLinks(ls){
+  const d=el('div','more');if(!ls||!ls.length)return d;
+  d.appendChild(el('span',null,'อ่านต่อ'));
+  ls.forEach(l=>{const a=el('a');linkAttrs(a,l.href);a.textContent=l.label;d.appendChild(a);});
+  return d;
+}
+
+/* ---------- fitting: shrink text a little rather than overflow ---------- */
+function fit(scope){
+  if(!scope)return;
+  scope.querySelectorAll('.fitbox').forEach(box=>{
+    box.classList.remove('scroll');
+    let f=1;box.style.setProperty('--fit',f);
+    // the CSS floor (22px at >=1280x720) stops shrinking; then fall back to scrolling instead of clipping
+    for(let n=0;n<14&&box.scrollHeight>box.clientHeight+1;n++){f-=.04;box.style.setProperty('--fit',f.toFixed(2));}
+    if(box.scrollHeight>box.clientHeight+1)box.classList.add('scroll');
+  });
+  // number tiles: shrink labels together, then each value until it fits its tile width
+  const nb=scope.querySelector('.s-body.numbers');
+  if(nb){
+    let f=1;nb.style.setProperty('--fit',f);
+    const over=()=>[...nb.children].some(t=>t.scrollHeight>t.clientHeight+1);
+    for(let n=0;n<10&&over();n++){f-=.05;nb.style.setProperty('--fit',f.toFixed(2));}
+    nb.querySelectorAll('.tile').forEach(t=>{
+      const v=t.querySelector('.v');let vf=1;v.style.setProperty('--vfit',vf);
+      for(let n=0;n<20&&v.scrollWidth>v.clientWidth+1;n++){vf-=.04;v.style.setProperty('--vfit',vf.toFixed(2));}
+    });
+  }
+}
+function refit(){const s=vp.querySelector('.slide');if(s){fit(s);sizeStage(s);}report();}
+// test aid: record overflow + sizes on <html> so headless --dump-dom can check them
+function report(){
+  const b=vp.querySelector('ul.bul'),h=vp.querySelector('h1');
+  root.dataset.check=[root.scrollWidth+'x'+root.scrollHeight,root.clientWidth+'x'+root.clientHeight,
+    'h1='+(h?getComputedStyle(h).fontSize:'-'),'bullet='+(b?getComputedStyle(b).fontSize:'-'),
+    'scroll='+vp.querySelectorAll('.scroll').length].join(' ');
+}
+
+/* ---------- navigation ---------- */
+function go(i,{fromHash}={}){
+  i=Math.max(0,Math.min(N-1,i|0));
+  if(i===cur)return;
+  alt=false;cur=i;
+  const s=SL[i];
+  const sec=buildSlide(s,i,false);
+  if(!reduceMotion)sec.classList.add('enter');
+  vp.replaceChildren(sec); // removing the old slide destroys its <object>, stopping its animation
+  fit(sec);sizeStage(sec);report();
+  $('zoomBtn').style.visibility=s.svg?'':'hidden';
+  $('counter').textContent=(i+1)+' / '+N;
+  $('progress').style.width=((i+1)/N*100)+'%';
+  $('prev').disabled=i===0;$('next').disabled=i===N-1;
+  document.title=s.title+' · สไลด์ ROS 2 Lyrical';
+  if(!fromHash||location.hash!=='#'+(i+1)){
+    try{history.replaceState(null,'',location.pathname+location.search+'#'+(i+1));}catch(e){}
+  }
+  prefetch(i+1);
+}
+function prefetch(i){
+  const s=SL[i];if(!s||!s.svg)return;
+  [s.svg,s.svgAlt&&s.svgAlt.file].filter(Boolean).forEach(f=>{
+    if(document.querySelector('link[data-pf="'+f+'"]'))return;
+    const l=document.createElement('link');l.rel='prefetch';l.href=DIAG+f;l.dataset.pf=f;document.head.appendChild(l);});
+}
+function fromHash(){const n=parseInt(location.hash.slice(1),10);go(Number.isFinite(n)&&n>=1?n-1:0,{fromHash:true});}
+
+function toggleAlt(){
+  const s=SL[cur];if(!s||!s.svgAlt)return;
+  alt=!alt;
+  const stage=vp.querySelector('.stage');
+  mountDiagram(stage,alt?s.svgAlt.file:s.svg,s.title,false); // new document -> animation restarts
+  vp.querySelectorAll('.seg button').forEach((b,k)=>b.setAttribute('aria-pressed',String((k===1)===alt)));
+}
+function setZoom(on){
+  root.classList.toggle('zoom',on);
+  const z=$('zoomBtn');z.setAttribute('aria-pressed',String(on));z.innerHTML=on?'ย่อกลับ <kbd>Esc</kbd>':'ขยาย diagram <kbd>Z</kbd>';
+  refit();
+}
+function toggleZoom(){setZoom(!root.classList.contains('zoom'));}
+
+/* ---------- theme (shared key with data-paths.html) ---------- */
+function setTheme(t){root.dataset.theme=t;const b=$('theme');b.setAttribute('aria-pressed',String(t==='dark'));b.textContent=t==='dark'?'โหมดสว่าง':'โหมดมืด';}
+function toggleTheme(){const t=root.dataset.theme==='dark'?'light':'dark';setTheme(t);try{localStorage.setItem('data-paths-theme',t);}catch(e){}}
+(function(){let t='light';try{if(localStorage.getItem('data-paths-theme')==='dark')t='dark';}catch(e){}
+  const q=params.get('theme');if(q==='dark'||q==='light')t=q; // URL override, not persisted
+  setTheme(t);})();
+
+/* ---------- fullscreen ---------- */
+function toggleFs(){
+  try{if(document.fullscreenElement)document.exitFullscreen();else root.requestFullscreen&&root.requestFullscreen().catch(()=>{});}catch(e){}
+}
+document.addEventListener('fullscreenchange',()=>{$('fs').textContent=document.fullscreenElement?'ออกจากเต็มจอ':'เต็มจอ';});
+
+/* ---------- toast / help ---------- */
+function toast(msg,ms){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);if(ms)toastTimer=setTimeout(()=>{t.hidden=true;},ms);}
+function hideToast(){$('toast').hidden=true;}
+function toggleHelp(force){const h=$('help');h.hidden=force!=null?!force:!h.hidden;}
+
+/* ---------- input ---------- */
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key;
+  if(!$('help').hidden&&(k==='Escape'||k==='?'||k==='h'||k==='H')){toggleHelp(false);e.preventDefault();return;}
+  // digit buffer: "12" then Enter jumps to slide 12
+  if(/^[0-9]$/.test(k)){
+    digits=(digits+k).slice(-3);toast('ไปที่ '+digits,0);
+    clearTimeout(digitTimer);digitTimer=setTimeout(()=>{digits='';hideToast();},2500);
+    e.preventDefault();return;
+  }
+  if(digits&&k==='Enter'){const n=parseInt(digits,10);digits='';clearTimeout(digitTimer);hideToast();go(n-1);e.preventDefault();return;}
+  if(digits&&k==='Backspace'){digits=digits.slice(0,-1);if(digits)toast('ไปที่ '+digits,0);else hideToast();e.preventDefault();return;}
+  if(digits&&k==='Escape'){digits='';hideToast();e.preventDefault();return;}
+  switch(k){
+    case 'ArrowRight':case ' ':case 'PageDown':go(cur+1);break;
+    case 'ArrowLeft':case 'PageUp':case 'Backspace':go(cur-1);break;
+    case 'Home':go(0);break;
+    case 'End':go(N-1);break;
+    case 'f':case 'F':toggleFs();break;
+    case 't':case 'T':toggleAlt();break;
+    case 'z':case 'Z':toggleZoom();break;
+    case 'Escape':if(root.classList.contains('zoom'))setZoom(false);else return;break;
+    case 'd':case 'D':toggleTheme();break;
+    case '?':case 'h':case 'H':toggleHelp();break;
+    default:return;
+  }
+  e.preventDefault();
+});
+$('prev').addEventListener('click',()=>go(cur-1));
+$('next').addEventListener('click',()=>go(cur+1));
+$('theme').addEventListener('click',toggleTheme);
+$('fs').addEventListener('click',toggleFs);
+$('zoomBtn').addEventListener('click',toggleZoom);
+$('helpBtn').addEventListener('click',()=>toggleHelp());
+$('help').addEventListener('click',e=>{if(e.target===$('help'))toggleHelp(false);});
+// simple horizontal swipe
+let tx=0,ty=0;
+vp.addEventListener('touchstart',e=>{const t=e.changedTouches[0];tx=t.clientX;ty=t.clientY;},{passive:true});
+vp.addEventListener('touchend',e=>{const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;
+  if(Math.abs(dx)>50&&Math.abs(dx)>1.5*Math.abs(dy))go(cur+(dx<0?1:-1));},{passive:true});
+window.addEventListener('hashchange',fromHash);
+let rz=0;window.addEventListener('resize',()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(refit);});
+
+/* ---------- print: every slide, diagrams as <img> ---------- */
+window.addEventListener('beforeprint',()=>{
+  const p=$('print');p.replaceChildren(...SL.map((s,i)=>buildSlide(s,i,true)));
+  p.querySelectorAll('.slide').forEach(fit);
+});
+window.addEventListener('afterprint',()=>{$('print').replaceChildren();});
+
+/* ---------- start ---------- */
+$('deckTitle').textContent='ROS 2 Lyrical: เส้นทางข้อมูลและ network stack';
+fromHash();
+if(params.get('zoom')==='1')setZoom(true);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(refit);
+// optional kiosk mode: ?auto=ms advances automatically and stops at the last slide
+const auto=parseInt(params.get('auto'),10);
+if(auto>=500){const tick=()=>{if(cur<N-1){go(cur+1);setTimeout(tick,auto);}};setTimeout(tick,auto);}
+})();
+</script>
+</body>
+</html>

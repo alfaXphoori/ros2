@@ -129,7 +129,7 @@ open(f'{OUT}/anim-capture-rtps-198b.svg','w').write(anatomy(RTPS, RTPS_F, RTPS_L
    ('confirms: RTPS 2.3, INFO_DST 16 B, stats 60 B', '#17765f')]))
 open(f'{OUT}/anim-capture-zenoh-161b.svg','w').write(anatomy(ZEN, ZEN_F, ZEN_L, ZEN_O,
   'Real capture: the same sample over rmw_zenoh · 161 B',
-  'ros2_lyrical/captures/exp3_zenoh.pcap · frame 145 · peer-to-peer TCP (not via router) · zenoh-c 1.10.x',
+  'ros2_lyrical/captures/exp3_zenoh.pcap · frame 145 · peer-to-peer TCP (not via router) · zenoh-c 1.8.0',
   [('TCP payload 95 B = length 2 + FRAME 5 + PUSH 2 + PUT 27', '#57606a'), ('  + attachment 35 + payload length 1 + CDR 23', '#57606a'),
    ('CDR has no trailing pad here (23 B vs 24 B in RTPS)', '#57606a'), ('vs RTPS 198 B: −37 B per small sample', '#17765f'),
    ('field split decoded by hand; verify with zenoh plugin', '#dc5812')]))

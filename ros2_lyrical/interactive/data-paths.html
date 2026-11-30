@@ -29,6 +29,8 @@ h2{font-size:1.18rem;margin:0;font-weight:600;text-wrap:balance}
 h3{font-size:.78rem;margin:0 0 8px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 p{margin:0}
 .head-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.head-actions{display:flex;gap:8px;flex-wrap:wrap}
+a.btn{text-decoration:none;display:inline-block}
 .lede{color:var(--muted);max-width:74ch;margin-top:6px}
 code,.mono{font-family:var(--f-mono);font-size:.88em}
 
@@ -183,7 +185,10 @@ a{color:var(--data)}
   <header>
     <div class="head-row">
       <h1>เส้นทางข้อมูล ROS 2 Lyrical</h1>
-      <button class="btn" id="theme" type="button" aria-pressed="false">โหมดมืด</button>
+      <div class="head-actions">
+        <a class="btn" href="data-paths-slides.html">โหมดนำเสนอ</a>
+        <button class="btn" id="theme" type="button" aria-pressed="false">โหมดมืด</button>
+      </div>
     </div>
     <p class="lede">เทียบเส้นทางการส่งข้อมูล 10 แบบ ตั้งแต่เร็วที่สุด (ใน process เดียว) ไปจนถึงส่งข้ามเครื่อง ไล่ดูว่าข้อมูลหนึ่ง sample ผ่านชั้นไหน ถูก CPU copy กี่ครั้ง และดู packet จริงจาก capture ในภาค 3</p>
   </header>

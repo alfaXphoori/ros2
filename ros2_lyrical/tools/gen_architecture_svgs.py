@@ -432,7 +432,7 @@ def security_svg():
           text(46, 468, 'ROS_SECURITY_STRATEGY=Enforce', 10.8, C['navy'], 700, family=MONO),
           text(46, 492, 'node --ros-args --enclave /robot/nav', 10.8, C['adeep'], 700, family=MONO),
           text(46, 520, 'Fast DDS .deb for Lyrical is built', 10.4, C['ink'], family=MONO),
-          text(46, 536, 'with -DSECURITY=ON (see part 2 §3.7)', 10.4, C['ink'], family=MONO),
+          text(46, 536, 'with -DSECURITY=ON (see part 4 §3.7)', 10.4, C['ink'], family=MONO),
           text(46, 560, 'source build w/o flag → no security', 10.4, C['red'], 700, family=MONO)]
     # DDS security plugins
     o += [rect(350, 96, 330, 500, C['card'], C['line'], 14, 1.5)] + tag(364, 108, 230, 'DDS-Security plugins (OMG)', C['accent'])
