@@ -18,6 +18,7 @@
 | 2. Discovery architecture | [anim-arch-discovery.svg](../diagrams/anim-arch-discovery.svg) |
 | 3. Topic / Service / Action บน middleware | [anim-arch-comm-patterns.svg](../diagrams/anim-arch-comm-patterns.svg) |
 | 4. Data path ภายในเครื่องเดียวกัน | [anim-arch-intrahost-datapaths.svg](../diagrams/anim-arch-intrahost-datapaths.svg) |
+| 4.1 เทียบกับ data path คนละเครื่อง | [anim-arch-interhost-datapaths.svg](../diagrams/anim-arch-interhost-datapaths.svg) |
 | 5. Deployment: หุ่นยนต์ตัวเดียว → fleet → cloud | [anim-arch-deployment.svg](../diagrams/anim-arch-deployment.svg) |
 | 6. Security architecture | [anim-arch-security.svg](../diagrams/anim-arch-security.svg) |
 | 7. สถาปัตยกรรมสำหรับงาน real-time | (ตาราง) |
@@ -27,7 +28,7 @@
 1. อธิบายว่า rmw เป็น plugin อย่างไร และสิ่งใดเปลี่ยนเมื่อสลับ `RMW_IMPLEMENTATION` (§1)
 2. เปรียบเทียบ discovery 3 แบบ (simple, Discovery Server, Zenoh router) ด้าน multicast, single point of failure และ traffic (§2)
 3. แปลง topic/service/action ของ ROS เป็น endpoint ของ DDS และ Zenoh (§3)
-4. เลือก data path ในเครื่องเดียวกัน, รูปแบบ deployment และ security ให้เหมาะกับโจทย์ โดยอ้างตัวเลขที่วัดได้ในภาค 3 (§4–§8)
+4. เลือก data path ในเครื่องเดียวกันและข้ามเครื่อง, รูปแบบ deployment และ security ให้เหมาะกับโจทย์ โดยอ้างตัวเลขที่วัดได้ในภาค 3 (§4–§8)
 
 **พื้นฐานที่ควรมี** ภาค 1 §0–§4 (ภาพรวมทั้งระบบ, ชั้นต่าง ๆ และ RMW) · แนวคิด ROS 2 เรื่อง service/action, QoS และ domain id · LAN, multicast และ NAT · PKI เบื้องต้น (certificate, CA) สำหรับ §6
 
@@ -149,6 +150,21 @@ ros2 run rclcpp_components component_container --ros-args -p use_intra_process_c
 ros2 component load /ComponentManager composition composition::Talker
 ros2 component load /ComponentManager composition composition::Listener
 ```
+
+### 4.1 เทียบกับ data path คนละเครื่อง
+
+![anim-arch-interhost-datapaths](../diagrams/anim-arch-interhost-datapaths.svg)
+
+เมื่อ publisher และ subscriber อยู่คนละเครื่อง ไม่มีทางใดเป็น 0 copy ทุกทางต้อง serialize เป็น CDR แล้วผ่าน kernel ทั้งฝั่งส่งและฝั่งรับ จำนวน copy นับแบบเดียวกับ [data-paths.html](../interactive/data-paths.html) (รวม copy ของ driver r8169 ฝั่งรับ ซึ่งการทดลองในภาค 3 ใช้ `veth` จึงไม่ได้ผ่าน r8169 จริง) ตัวเลขทุกตัวมาจากภาค 3
+
+| เส้นทาง | copy ของ payload | ตัวเลขที่วัดได้ | ข้อสังเกต |
+|---|---|---|---|
+| DDS UDP ข้อความเล็ก (Fast DDS ค่าเริ่มต้น) | ≈ 5 | frame 198 B ต่อ sample, ข้อมูลจริง 3.3% ของ bytes [V [ภาค 3 §2.1](03_wire_experiments.md#21-fast-dds-ค่าเริ่มต้น-หนึ่ง-sample-ของ-talker-การทดลองที่-1)] | สำหรับข้อความเล็ก ค่าใช้จ่ายหลักคือ discovery + หัว RTPS ไม่ใช่ payload |
+| ภาพ RELIABLE (921 648 B) | ≈ 6 | 15 DATA_FRAG × 45 IP fragment, ได้ 5/5 แต่ traffic +29% (รอบ 24 พ.ย. 2026) [V [ภาค 3 §4.1](03_wire_experiments.md#41-ภาพ-640480-rgb8-แบบ-reliable-การทดลองที่-2)] | NACK_FRAG ขอเฉพาะ fragment ที่ขาด แต่ IP fragment หาย 1 ชิ้นต้องส่งซ้ำทั้ง datagram |
+| ภาพ BEST_EFFORT | ≈ 6 | rcvbuf ค่าเริ่มต้นได้ 13/20, `SO_RCVBUF` 4 MiB ได้ 20/20 (รอบ 24 พ.ย. 2026) [V [ภาค 3 §4.2](03_wire_experiments.md#42-receive-buffer-ตัดสินว่าภาพจะรอดหรือไม่-การทดลองที่-57)] | datagram หายก้อนเดียว ภาพหายทั้งภาพ; kernel ทิ้งที่ socket queue หลังจุดที่ tcpdump เห็น |
+| Zenoh TCP | ≈ 5 | frame 161 B ต่อ sample สั้นกว่า RTPS 37 B [V [ภาค 3 §2.3](03_wire_experiments.md#23-zenoh-sample-เดียวกันผ่าน-rmw_zenoh_cpp-การทดลองที่-3)] | router `rmw_zenohd` ใช้เฉพาะ discovery ข้อมูลวิ่ง TCP ตรงระหว่าง peer; loss ทำให้ทุก topic ใน session รอกัน |
+
+**ข้อสรุปเชิงสถาปัตยกรรม**: ถ้าข้อมูลใหญ่ต้องข้ามเครื่อง ตัวแปรที่ควรออกแบบคือ reliability, ขนาด receive buffer และ MTU/การแตก fragment มากกว่าการลด copy ส่วนถ้าย้าย node มาอยู่เครื่องเดียวกันได้ ให้กลับไปใช้ทางใน §4
 
 ---
 
