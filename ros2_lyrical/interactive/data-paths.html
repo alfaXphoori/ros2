@@ -177,7 +177,29 @@ pre{margin:0;background:var(--sunk);border-radius:8px;padding:11px 13px;overflow
 .foot{color:var(--muted);font-size:.85rem;display:grid;gap:6px}
 a{color:var(--data)}
 @media (prefers-reduced-motion:reduce){.box{transition:none}}
+
+/* Embed mode (?embed=1#<mode>, used as an <iframe> by data-paths-slides.html): diagram + legend only, filling the viewport.
+   Every rule is scoped to html.embed so the normal page is unaffected. */
+html.embed,html.embed body{height:100%;margin:0;overflow:hidden;background:var(--panel)}
+html.embed .wrap{display:block;max-width:none;height:100%;padding:0}
+html.embed .wrap>:not(.main),html.embed .main>:not(:first-child){display:none}
+html.embed .main{display:block;height:100%}
+html.embed .main>.card:first-child{height:100%;border:0;border-radius:0;padding:1.2vw 1.4vw;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto;align-items:center;column-gap:1.6vw}
+html.embed .diag-head{display:contents}
+html.embed .diag-head>*{display:none}
+html.embed .diag-head>#counter:not([hidden]){display:block;grid-row:2;grid-column:2;font-size:max(9px,1.45vw);padding:.15em .7em}
+html.embed .svgbox{grid-row:1;grid-column:1/-1;overflow:hidden;height:100%;min-height:0}
+html.embed svg.diag{min-width:0;width:100%;height:100%}
+html.embed .legend{grid-row:2;grid-column:1;margin-top:.6vw;gap:.2em 1.3em;font-size:max(9px,1.45vw);line-height:1.4}
+html.embed .sw{width:.85em;height:.85em}
 </style>
+<script>
+/* Embed mode: set the class and theme before first paint. ?theme= wins, else the shared key; embed never writes storage. */
+(function(){var q=new URLSearchParams(location.search);if(q.get('embed')!=='1')return;
+  var r=document.documentElement,t=q.get('theme');r.classList.add('embed');
+  if(t!=='dark'&&t!=='light'){t='light';try{if(localStorage.getItem('data-paths-theme')==='dark')t='dark';}catch(e){}}
+  r.dataset.theme=t;})();
+</script>
 </head>
 <body>
 
@@ -186,7 +208,7 @@ a{color:var(--data)}
     <div class="head-row">
       <h1>เส้นทางข้อมูล ROS 2 Lyrical</h1>
       <div class="head-actions">
-        <a class="btn" href="data-paths-slides.html">โหมดนำเสนอ</a>
+        <a class="btn" id="present" href="data-paths-slides.html">โหมดนำเสนอ</a>
         <button class="btn" id="theme" type="button" aria-pressed="false">โหมดมืด</button>
       </div>
     </div>
@@ -511,6 +533,18 @@ const $=id=>document.getElementById(id);
 const svg=$('svg');
 let mode=MODES[0], variant=null, trips=[], T=1, dots=[], xms=[], startMs=0, paused=false, tau=0, pinnedBox=null;
 const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Embed mode (see the head script): diagram only, keys forwarded to the parent deck.
+// &static=1 draws one fixed frame (for print); &t=<sec> picks that frame; &variant=<v> picks a variant.
+const Q=new URLSearchParams(location.search), EMBED=document.documentElement.classList.contains('embed');
+const STATIC=EMBED&&(Q.get('static')==='1'||Q.has('t')), FIXT=parseFloat(Q.get('t'));
+if(EMBED&&Q.get('variant'))variant=Q.get('variant');
+// a representative still frame: the earliest time with the most dots in flight
+function stillTau(){
+  if(Number.isFinite(FIXT))return Math.max(0,Math.min(T-.01,FIXT));
+  let best=0,bn=-1;
+  for(let t=0;t<T;t+=.05){const n=trips.filter(tr=>{const f=(t-tr.t)/tr.d;return f>.15&&f<.85;}).length;if(n>bn){bn=n;best=t;}}
+  return best;
+}
 
 function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
@@ -704,7 +738,8 @@ function setMode(id){
   trips=mode.trips(variant);T=Math.max(...trips.map(end))+1.6;
   drawStatic();
   startMs=performance.now();
-  if(paused){tau=reduce?T-.01:0;draw(tau);}
+  if(paused){tau=STATIC?stillTau():reduce?T-.01:0;draw(tau);}
+  if(!EMBED)$('present').href='data-paths-slides.html#path-'+mode.id; // the deck's slide for this mode
 }
 function cmd(h,code){return '<div class="cmdb"><div class="cmd-h"><span class="h">'+h+'</span><button class="copy" type="button">คัดลอก</button></div><pre>'+esc(code)+'</pre></div>';}
 
@@ -715,12 +750,23 @@ $('replay').addEventListener('click',()=>{tau=0;startMs=performance.now();if(pau
 (function(){const b=$('theme'),root=document.documentElement;
   function set(t){root.dataset.theme=t;b.setAttribute('aria-pressed',t==='dark');b.textContent=t==='dark'?'โหมดสว่าง':'โหมดมืด';}
   let saved='light';try{if(localStorage.getItem('data-paths-theme')==='dark')saved='dark';}catch(e){}
+  if(EMBED)saved=root.dataset.theme; // chosen by the head script from ?theme= or the shared key
   set(saved);
   b.addEventListener('click',()=>{const next=root.dataset.theme==='dark'?'light':'dark';set(next);try{localStorage.setItem('data-paths-theme',next);}catch(e){}});
+  // The deck may run from file:// (origin "null"), so check the sender window and message shape, not the origin.
+  if(EMBED)window.addEventListener('message',e=>{const d=e.data;
+    if(e.source===window.parent&&d&&d.type==='dp-theme'&&(d.theme==='dark'||d.theme==='light'))set(d.theme);}); // never persisted
 })();
+if(EMBED&&window.parent!==window){
+  // the deck owns the keyboard: pass every key up and handle none here
+  document.addEventListener('keydown',e=>{
+    window.parent.postMessage({type:'dp-key',key:e.key,code:e.code,shiftKey:e.shiftKey,ctrlKey:e.ctrlKey,altKey:e.altKey,metaKey:e.metaKey},'*');
+    if(!(e.ctrlKey||e.metaKey||e.altKey))e.preventDefault();
+  },true);
+}
 
-buildPicker();
-if(reduce){paused=true;$('play').textContent='เล่น';}
+if(!EMBED)buildPicker();
+if(reduce||STATIC){paused=true;$('play').textContent='เล่น';}
 function route(){const h=location.hash.slice(1);setMode(MODES.some(m=>m.id===h)?h:MODES[0].id);}
 window.addEventListener('hashchange',route);
 route();

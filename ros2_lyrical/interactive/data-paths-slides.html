@@ -65,6 +65,13 @@ h1{margin:0;font-weight:700;font-size:max(min(26px,calc(2.75*var(--u))),calc(2.7
 .stage .hit{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;margin:0;background:transparent;cursor:zoom-in;border-radius:12px}
 :root.zoom .stage .hit{cursor:zoom-out}
 :root[data-theme="dark"] .stage object,:root[data-theme="dark"] .stage img{filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
+/* Path slides: data-paths.html?embed=1 in an <iframe>, kept at the diagram's aspect (--ar) and centred in the stage */
+.stage.frame{container-type:size}
+.stage.frame iframe{position:absolute;inset:0;margin:auto;display:block;border:1px solid var(--line);border-radius:12px;background:var(--panel);
+  width:min(100cqw,calc(100cqh*var(--ar)));height:min(100cqh,calc(100cqw/var(--ar)))}
+.tag.g-process{background:color-mix(in srgb,var(--user) 14%,transparent);color:var(--user)}
+.tag.g-host{background:color-mix(in srgb,var(--shm) 15%,transparent);color:var(--shm)}
+.tag.g-network{background:color-mix(in srgb,var(--kern) 15%,transparent);color:var(--kern)}
 .bar kbd{font-family:var(--f-mono);font-size:.85em;color:var(--muted)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg button{border:0;background:transparent;padding:.15em .8em;cursor:pointer;line-height:1.5}
@@ -87,9 +94,9 @@ ul.bul b{color:var(--data);font-weight:600}
 /* Zoom: diagram takes the whole body, bullets hidden, header compact */
 :root.zoom .s-body.diagram{grid-template-columns:minmax(0,1fr)!important}
 :root.zoom .s-body.diagram .side{display:none}
-:root.zoom .slide.t-diagram{gap:calc(.6*var(--u));padding-top:calc(1*var(--u))}
-:root.zoom .slide.t-diagram h1{font-size:max(18px,calc(1.7*var(--u)))}
-:root.zoom .slide.t-diagram .foot{display:none}
+:root.zoom .slide:is(.t-diagram,.t-path){gap:calc(.6*var(--u));padding-top:calc(1*var(--u))}
+:root.zoom .slide:is(.t-diagram,.t-path) h1{font-size:max(18px,calc(1.7*var(--u)))}
+:root.zoom .slide:is(.t-diagram,.t-path) .foot{display:none}
 
 /* Numbers slide */
 .s-body.numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:calc(1.4*var(--u))}
@@ -203,6 +210,7 @@ a.tile::after{content:"\2197";position:absolute;top:calc(.8*var(--u));right:calc
       <dt>&larr; PgUp Backspace</dt><dd>สไลด์ก่อนหน้า</dd>
       <dt>Home / End</dt><dd>สไลด์แรก / สุดท้าย</dd>
       <dt>เลข + Enter</dt><dd>ไปที่สไลด์หมายเลขนั้น</dd>
+      <dt id="helpPaths">#path-…</dt><dd>เส้นทางข้อมูลทีละแบบ (diagram จากหน้า explorer) ลิงก์ตรงได้ เช่น <code>#path-fastdds-shm</code></dd>
       <dt>Z / คลิก diagram</dt><dd>ขยาย diagram เต็มพื้นที่ (Esc เพื่อออก)</dd>
       <dt>T</dt><dd>สลับ diagram ที่สอง (ถ้ามี)</dd>
       <dt>F</dt><dd>เต็มจอ</dd>
@@ -326,6 +334,176 @@ const DECK = {
      "href": "https://github.com/alfaXphoori/ros2/blob/main/ros2_lyrical/docs/03_wire_experiments.md#51-fast-dds-shm-ในเครื่องเดียวกัน-การทดลองที่-4"
     }
    ]
+  },
+  {
+   "id": "paths",
+   "type": "divider",
+   "appendix": false,
+   "title": "เส้นทางข้อมูล 10 แบบ",
+   "svg": null,
+   "bullets": [
+    "ใน process เดียว 1 แบบ · เครื่องเดียวกัน 5 แบบ · ข้ามเครื่อง 4 แบบ"
+   ],
+   "links": []
+  },
+  {
+   "id": "path-intra",
+   "type": "path",
+   "appendix": false,
+   "mode": "intra",
+   "group": "process",
+   "title": "Intra-process",
+   "svg": null,
+   "bullets": [
+    "rclcpp ส่ง <code>unique_ptr</code> ผ่าน IntraProcessManager ตรงไปยัง buffer ของ subscription",
+    "ไม่ผ่าน rmw, middleware และ kernel: <b>0</b> copy, 0 syscall ต่อข้อความ, tcpdump ไม่เห็น",
+    "ต้องอยู่ process เดียวกันและเปิด <code>use_intra_process_comms</code> หรือใช้ composition",
+    "เร็วที่สุดและไม่ serialize เลย เหมาะกับ pipeline ภาพ/point cloud"
+   ],
+   "links": []
+  },
+  {
+   "id": "path-udp-loopback",
+   "type": "path",
+   "appendix": false,
+   "mode": "udp-loopback",
+   "group": "host",
+   "title": "UDP loopback",
+   "svg": null,
+   "bullets": [
+    "บังคับ Fast DDS ใช้ UDP อย่างเดียว (ปิด SHM)",
+    "ผ่าน network stack ของ kernel ครบทั้งชุดทาง <code>lo</code> แต่ไม่ผ่าน NIC",
+    "≈ <b>4</b> copy ของ payload; ฝั่งส่ง 2 syscall ต่อ datagram (<code>setsockopt</code> + <code>sendmsg</code>)",
+    "ใช้เป็น baseline วัดต้นทุนของ kernel network stack เทียบกับ SHM"
+   ],
+   "links": []
+  },
+  {
+   "id": "path-fastdds-shm",
+   "type": "path",
+   "appendix": false,
+   "mode": "fastdds-shm",
+   "group": "host",
+   "title": "Fast DDS SHM",
+   "svg": null,
+   "bullets": [
+    "ค่าเริ่มต้นของ Fast DDS เมื่อสอง process อยู่เครื่องเดียวกัน ไม่ต้องตั้งค่าเพิ่ม",
+    "memcpy ลง segment ใน <code>/dev/shm</code> ครั้งเดียว แล้ววาง descriptor ลง ring buffer ของ port ผู้รับ",
+    "≈ <b>3</b> copy; ไม่มี DATA บนเครือข่าย discovery ยังวิ่งผ่าน UDP",
+    "ข้อความ &gt; 512 KiB อาจถูกทิ้งเงียบถ้า segment เต็ม"
+   ],
+   "links": []
+  },
+  {
+   "id": "path-zenoh-shm",
+   "type": "path",
+   "appendix": false,
+   "mode": "zenoh-shm",
+   "group": "host",
+   "title": "Zenoh SHM",
+   "svg": null,
+   "bullets": [
+    "<code>rmw_zenoh</code> มี SHM แต่ปิดไว้เป็นค่าเริ่มต้น ต้องเปิดทั้งสองฝั่ง",
+    "ข้อความ ≥ 512 B serialize ลง SHM pool 48 MiB โดยตรง ส่งไปแค่ reference",
+    "≈ <b>2</b> copy ของ payload",
+    "node หากันผ่าน router <code>rmw_zenohd</code>; ยังไม่ได้วัดในภาค 3"
+   ],
+   "links": []
+  },
+  {
+   "id": "path-loaned",
+   "type": "path",
+   "appendix": false,
+   "mode": "loaned",
+   "group": "host",
+   "title": "Loaned + data-sharing",
+   "svg": null,
+   "bullets": [
+    "<code>borrow_loaned_message()</code> เขียนลง pool ของ writer ตรง ๆ ข้ามขั้น serialize",
+    "ผู้รับอ่านจาก memory เดียวกัน: <b>0</b> copy ข้าม process",
+    "ใช้ได้เฉพาะ plain/bounded type ไม่มี string หรือ sequence แบบ unbounded",
+    "ใน Lyrical <code>rmw_fastrtps</code> ปิด data-sharing ไว้ ต้องเปิดผ่าน XML profile"
+   ],
+   "links": []
+  },
+  {
+   "id": "path-buffer",
+   "type": "path",
+   "appendix": false,
+   "mode": "buffer",
+   "group": "host",
+   "title": "rosidl::Buffer (CUDA)",
+   "svg": null,
+   "bullets": [
+    "ใหม่ใน Lyrical: ฟิลด์ <code>uint8[]</code> กลายเป็น <code>rosidl::Buffer</code>",
+    "rmw ส่งแค่ descriptor ≤ 4 096 B ผ่าน SHM หรือ UDP; payload อยู่ใน GPU memory (CUDA IPC)",
+    "<b>0</b> copy ผ่าน host; รองรับใน <code>rmw_fastrtps_cpp</code> และ <code>rmw_zenoh_cpp</code>",
+    "ใช้กับ topic เท่านั้น service และ action ยัง serialize ปกติ"
+   ],
+   "links": []
+  },
+  {
+   "id": "path-dds-udp",
+   "type": "path",
+   "appendix": false,
+   "mode": "dds-udp",
+   "group": "network",
+   "title": "DDS UDP ข้อความเล็ก",
+   "svg": null,
+   "bullets": [
+    "ค่าเริ่มต้นข้ามเครื่อง: SPDP multicast → SEDP unicast → DATA unicast ไป port 7411",
+    "หนึ่ง sample <code>\"Hello World: 1\"</code> เป็น frame <b>198 B</b>",
+    "ข้อมูลจริงเพียง 3.3% ของ bytes ที่เหลือเป็น discovery + RTPS + statistics",
+    "copy ของ payload 5 ครั้ง (นับ r8169); latency ≈ 15–150 µs (ประมาณการ)"
+   ],
+   "links": []
+  },
+  {
+   "id": "path-image-reliable",
+   "type": "path",
+   "appendix": false,
+   "mode": "image-reliable",
+   "group": "network",
+   "title": "ภาพ RELIABLE",
+   "svg": null,
+   "bullets": [
+    "ภาพ 640×480 rgb8 (921 648 B) → 15 DATA_FRAG × 45 IP fragment",
+    "kernel ฝั่งรับทิ้งบาง datagram, reader ส่ง NACK_FRAG ขอเฉพาะ fragment ที่ขาด",
+    "ได้ครบ <b>5/5</b> ภาพ แต่ traffic เพิ่ม ≈ 29% (รอบ 24 พ.ย. 2026)",
+    "IP fragment หาย 1 ชิ้น ต้องส่งซ้ำทั้ง datagram 45 ชิ้น"
+   ],
+   "links": []
+  },
+  {
+   "id": "path-image-besteffort",
+   "type": "path",
+   "appendix": false,
+   "mode": "image-besteffort",
+   "group": "network",
+   "title": "ภาพ BEST_EFFORT",
+   "svg": null,
+   "bullets": [
+    "ภาพเดิม 20 ภาพ ไม่มีการขอซ้ำ: datagram หายก้อนเดียว ภาพหายทั้งภาพ",
+    "<code>SO_RCVBUF</code> ค่าเริ่มต้น: ได้ <b>13/20</b>, RcvbufErrors 45 (รอบ 24 พ.ย. 2026; กรณีใน diagram)",
+    "tcpdump เห็น fragment ครบ เพราะ kernel ทิ้งตอนใส่ socket queue",
+    "XML <code>receiveBufferSize</code> 4 MiB: ได้ <b>20/20</b>, RcvbufErrors 0"
+   ],
+   "links": []
+  },
+  {
+   "id": "path-zenoh-tcp",
+   "type": "path",
+   "appendix": false,
+   "mode": "zenoh-tcp",
+   "group": "network",
+   "title": "Zenoh TCP",
+   "svg": null,
+   "bullets": [
+    "node หากันผ่าน router <code>rmw_zenohd</code> :7447 แต่ข้อมูลวิ่ง TCP ตรงระหว่าง peer",
+    "หนึ่ง sample เป็น frame <b>161 B</b> สั้นกว่า RTPS 37 B และผ่าน TCP/NAT ได้สะดวก",
+    "TCP ส่งซ้ำแค่ 1 segment เมื่อหาย แต่ทุก topic ใน session รอกัน (head-of-line blocking)"
+   ],
+   "links": []
   },
   {
    "id": "packet-path",
@@ -635,6 +813,10 @@ const DECK = {
 'use strict';
 const DIAG='../diagrams/';
 const SL=DECK.slides, N=SL.length;
+// Path slides embed the explorer: data-paths.html?embed=1#<mode> (diagram + legend only, keys forwarded back here)
+const EXPLORER='data-paths.html', PATHS=SL.filter(s=>s.type==='path');
+const GROUP={process:'ใน process เดียว',host:'เครื่องเดียวกัน',network:'ข้ามเครื่อง'};
+const PATH_AR=1.76; // embed page: 960x500 diagram + one legend row
 const root=document.documentElement, $=id=>document.getElementById(id);
 const vp=$('viewport');
 const params=new URLSearchParams(location.search);
@@ -669,6 +851,15 @@ function mountDiagram(stage,file,label,asImg){
     if(stage.isConnected&&stage.querySelector('[data="'+DIAG+file+'"],img[src$="'+file+'"]')){stage.dataset.ar=AR[file];sizeStage(stage.closest('.slide'));}}};p.src=DIAG+file;}
 }
 const AR={}; // filename -> width/height, learned from the SVG's intrinsic size
+// A fresh <iframe> per activation restarts the explorer's animation at t=0; leaving the slide removes it.
+// Print gets &static=1: one fixed frame, no animation loop.
+function frameSrc(s,print){return EXPLORER+'?embed=1&theme='+root.dataset.theme+(print?'&static=1':'')+'#'+s.mode;}
+function mountFrame(stage,s,print){
+  const f=document.createElement('iframe');
+  f.src=frameSrc(s,print);f.title='diagram: '+s.title;f.tabIndex=-1;f.setAttribute('loading','eager');
+  stage.classList.add('frame');stage.style.setProperty('--ar',PATH_AR);stage.dataset.ar=PATH_AR;
+  stage.insertBefore(f,stage.firstChild); // below the .hit overlay, so clicks and focus stay in the deck
+}
 // Give the stage exactly the width its diagram needs at full body height (capped at 70%), bullets take the rest.
 function sizeStage(scope){
   const body=scope&&scope.querySelector('.s-body.diagram'),stage=body&&body.querySelector('.stage');
@@ -676,7 +867,8 @@ function sizeStage(scope){
   const ar=parseFloat(stage.dataset.ar);
   if(!ar){body.style.removeProperty('--stage-w');return;}
   const gap=parseFloat(getComputedStyle(body).columnGap)||0,W=body.clientWidth-gap,H=body.clientHeight;
-  let w=Math.max(W*.4,Math.min(W*.70,H*ar));
+  const cap=scope.classList.contains('t-path')?.74:.70; // path slides: 4 short bullets, a wider diagram reads better
+  let w=Math.max(W*.4,Math.min(W*cap,H*ar));
   body.style.setProperty('--stage-w',Math.floor(w)+'px');
   fit(scope);
   // long bullets beside a wide diagram: give the text column more room before it would need to scroll
@@ -695,6 +887,7 @@ function buildSlide(s,i,print){
   k.appendChild(el('span','num',pad(i+1)));
   k.appendChild(el('span',null,'/ '+pad(N)));
   if(s.appendix)k.appendChild(el('span','tag','ภาคผนวก'));
+  if(s.type==='path')k.appendChild(el('span','tag g-'+s.group,esc(GROUP[s.group]+' · '+(PATHS.indexOf(s)+1)+'/'+PATHS.length)));
   head.appendChild(k);
   const h=el('h1');h.textContent=s.title;head.appendChild(h);
   sec.appendChild(head);
@@ -724,10 +917,14 @@ function buildSlide(s,i,print){
         a.appendChild(el('span',null,esc(l.href.replace(/^https?:\/\//,''))));c.appendChild(a);});
       body.appendChild(c);
     }
-  }else{ // diagram
+  }else{ // diagram or path
     body=el('div','s-body diagram');
     const stage=el('div','stage');
-    if(s.svg){
+    if(s.type==='path'){
+      const hit=el('button','hit');hit.type='button';hit.setAttribute('aria-label','ขยาย diagram: '+s.title);
+      hit.addEventListener('click',toggleZoom);stage.appendChild(hit);
+      mountFrame(stage,s,print);
+    }else if(s.svg){
       const hit=el('button','hit');hit.type='button';hit.setAttribute('aria-label','ขยาย diagram: '+s.title);
       hit.addEventListener('click',toggleZoom);stage.appendChild(hit);
       const file=(!print&&alt&&s.svgAlt)?s.svgAlt.file:s.svg;
@@ -743,7 +940,7 @@ function buildSlide(s,i,print){
     body.appendChild(stage);
     const side=el('div','side bfont fitbox');
     side.appendChild(bulletList(s.bullets));
-    side.appendChild(moreLinks(s.links));
+    side.appendChild(moreLinks(s.type==='path'?(s.links||[]).concat({label:'เปิดใน Data path explorer',href:EXPLORER+'#'+s.mode}):s.links));
     body.appendChild(side);
   }
   sec.appendChild(body);
@@ -799,7 +996,7 @@ function go(i,{fromHash}={}){
   if(!reduceMotion)sec.classList.add('enter');
   vp.replaceChildren(sec); // removing the old slide destroys its <object>, stopping its animation
   fit(sec);sizeStage(sec);report();
-  $('zoomBtn').style.visibility=s.svg?'':'hidden';
+  $('zoomBtn').style.visibility=(s.svg||s.mode)?'':'hidden';
   $('counter').textContent=(i+1)+' / '+N;
   $('progress').style.width=((i+1)/N*100)+'%';
   $('prev').disabled=i===0;$('next').disabled=i===N-1;
@@ -810,12 +1007,19 @@ function go(i,{fromHash}={}){
   prefetch(i+1);
 }
 function prefetch(i){
-  const s=SL[i];if(!s||!s.svg)return;
-  [s.svg,s.svgAlt&&s.svgAlt.file].filter(Boolean).forEach(f=>{
-    if(document.querySelector('link[data-pf="'+f+'"]'))return;
-    const l=document.createElement('link');l.rel='prefetch';l.href=DIAG+f;l.dataset.pf=f;document.head.appendChild(l);});
+  const s=SL[i];if(!s)return;
+  // path slides: the explorer page is the same for every mode (only ?theme varies), so fetch it once
+  const urls=s.mode?[EXPLORER+'?embed=1&theme='+root.dataset.theme]:s.svg?[s.svg,s.svgAlt&&s.svgAlt.file].filter(Boolean).map(f=>DIAG+f):[];
+  urls.forEach(u=>{
+    if([...document.querySelectorAll('link[rel=prefetch]')].some(l=>l.getAttribute('href')===u))return;
+    const l=document.createElement('link');l.rel='prefetch';l.href=u;document.head.appendChild(l);});
 }
-function fromHash(){const n=parseInt(location.hash.slice(1),10);go(Number.isFinite(n)&&n>=1?n-1:0,{fromHash:true});}
+// #N (1-based number) or #<slide id>, e.g. #path-fastdds-shm from the explorer's "โหมดนำเสนอ" link
+function fromHash(){
+  let h=location.hash.slice(1);try{h=decodeURIComponent(h);}catch(e){}
+  const n=/^[0-9]+$/.test(h)?parseInt(h,10):SL.findIndex(s=>s.id===h)+1;
+  go(n>=1?n-1:0,{fromHash:true});
+}
 
 function toggleAlt(){
   const s=SL[cur];if(!s||!s.svgAlt)return;
@@ -832,7 +1036,9 @@ function setZoom(on){
 function toggleZoom(){setZoom(!root.classList.contains('zoom'));}
 
 /* ---------- theme (shared key with data-paths.html) ---------- */
-function setTheme(t){root.dataset.theme=t;const b=$('theme');b.setAttribute('aria-pressed',String(t==='dark'));b.textContent=t==='dark'?'โหมดสว่าง':'โหมดมืด';}
+function setTheme(t){root.dataset.theme=t;const b=$('theme');b.setAttribute('aria-pressed',String(t==='dark'));b.textContent=t==='dark'?'โหมดสว่าง':'โหมดมืด';
+  // live and print iframes switch in place (no reload, animation keeps running); '*' because file:// has origin "null"
+  document.querySelectorAll('.stage iframe').forEach(f=>{try{f.contentWindow.postMessage({type:'dp-theme',theme:t},'*');}catch(e){}});}
 function toggleTheme(){const t=root.dataset.theme==='dark'?'light':'dark';setTheme(t);try{localStorage.setItem('data-paths-theme',t);}catch(e){}}
 (function(){let t='light';try{if(localStorage.getItem('data-paths-theme')==='dark')t='dark';}catch(e){}
   const q=params.get('theme');if(q==='dark'||q==='light')t=q; // URL override, not persisted
@@ -851,19 +1057,20 @@ function toggleHelp(force){const h=$('help');h.hidden=force!=null?!force:!h.hidd
 
 /* ---------- input ---------- */
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-document.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.metaKey||e.altKey)return;
+// onKey(e) takes a KeyboardEvent or a {key,ctrlKey,metaKey,altKey} forwarded from a path slide's iframe; true = handled
+function onKey(e){
+  if(e.ctrlKey||e.metaKey||e.altKey)return false;
   const k=e.key;
-  if(!$('help').hidden&&(k==='Escape'||k==='?'||k==='h'||k==='H')){toggleHelp(false);e.preventDefault();return;}
+  if(!$('help').hidden&&(k==='Escape'||k==='?'||k==='h'||k==='H')){toggleHelp(false);return true;}
   // digit buffer: "12" then Enter jumps to slide 12
   if(/^[0-9]$/.test(k)){
     digits=(digits+k).slice(-3);toast('ไปที่ '+digits,0);
     clearTimeout(digitTimer);digitTimer=setTimeout(()=>{digits='';hideToast();},2500);
-    e.preventDefault();return;
+    return true;
   }
-  if(digits&&k==='Enter'){const n=parseInt(digits,10);digits='';clearTimeout(digitTimer);hideToast();go(n-1);e.preventDefault();return;}
-  if(digits&&k==='Backspace'){digits=digits.slice(0,-1);if(digits)toast('ไปที่ '+digits,0);else hideToast();e.preventDefault();return;}
-  if(digits&&k==='Escape'){digits='';hideToast();e.preventDefault();return;}
+  if(digits&&k==='Enter'){const n=parseInt(digits,10);digits='';clearTimeout(digitTimer);hideToast();go(n-1);return true;}
+  if(digits&&k==='Backspace'){digits=digits.slice(0,-1);if(digits)toast('ไปที่ '+digits,0);else hideToast();return true;}
+  if(digits&&k==='Escape'){digits='';hideToast();return true;}
   switch(k){
     case 'ArrowRight':case ' ':case 'PageDown':go(cur+1);break;
     case 'ArrowLeft':case 'PageUp':case 'Backspace':go(cur-1);break;
@@ -872,12 +1079,19 @@ document.addEventListener('keydown',e=>{
     case 'f':case 'F':toggleFs();break;
     case 't':case 'T':toggleAlt();break;
     case 'z':case 'Z':toggleZoom();break;
-    case 'Escape':if(root.classList.contains('zoom'))setZoom(false);else return;break;
+    case 'Escape':if(root.classList.contains('zoom'))setZoom(false);else return false;break;
     case 'd':case 'D':toggleTheme();break;
     case '?':case 'h':case 'H':toggleHelp();break;
-    default:return;
+    default:return false;
   }
-  e.preventDefault();
+  return true;
+}
+document.addEventListener('keydown',e=>{if(onKey(e))e.preventDefault();});
+// keys pressed while focus is inside the current slide's iframe; accept only that window and the expected shape
+window.addEventListener('message',e=>{
+  const d=e.data,f=vp.querySelector('.stage iframe');
+  if(!f||e.source!==f.contentWindow||!d||d.type!=='dp-key'||typeof d.key!=='string')return;
+  onKey({key:d.key,ctrlKey:!!d.ctrlKey,metaKey:!!d.metaKey,altKey:!!d.altKey,shiftKey:!!d.shiftKey});
 });
 $('prev').addEventListener('click',()=>go(cur-1));
 $('next').addEventListener('click',()=>go(cur+1));
@@ -894,18 +1108,31 @@ vp.addEventListener('touchend',e=>{const t=e.changedTouches[0],dx=t.clientX-tx,d
 window.addEventListener('hashchange',fromHash);
 let rz=0;window.addEventListener('resize',()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(refit);});
 
-/* ---------- print: every slide, diagrams as <img> ---------- */
+/* ---------- print: every slide, diagrams as <img>, path slides as a static (&static=1) explorer frame ---------- */
+// Path slides are built ahead of time and kept, because an <iframe> needs time to load and beforeprint cannot wait;
+// the other slides are rebuilt on every print and removed afterwards, as before.
+function printSlides(pathsOnly){
+  const p=$('print');
+  SL.forEach((s,i)=>{
+    const old=p.querySelector(':scope>[data-i="'+i+'"]');
+    if(s.type==='path'?old:pathsOnly)return;
+    const n=buildSlide(s,i,true);n.dataset.i=i;
+    if(old)old.replaceWith(n);else p.insertBefore(n,[...p.children].find(c=>+c.dataset.i>i)||null);
+  });
+}
 window.addEventListener('beforeprint',()=>{
-  const p=$('print');p.replaceChildren(...SL.map((s,i)=>buildSlide(s,i,true)));
-  p.querySelectorAll('.slide').forEach(fit);
+  printSlides(false);
+  $('print').querySelectorAll('.slide').forEach(fit);
 });
-window.addEventListener('afterprint',()=>{$('print').replaceChildren();});
+window.addEventListener('afterprint',()=>{$('print').querySelectorAll(':scope>.slide:not(.t-path)').forEach(n=>n.remove());});
 
 /* ---------- start ---------- */
+if(PATHS.length)$('helpPaths').textContent=SL.indexOf(PATHS[0])+'–'+(SL.indexOf(PATHS[PATHS.length-1])+1); // divider .. last path slide
 $('deckTitle').textContent='ROS 2 Lyrical: เส้นทางข้อมูลและ network stack';
 fromHash();
 if(params.get('zoom')==='1')setZoom(true);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(refit);
+setTimeout(()=>printSlides(true),2500); // preload the static path frames for printing, after the first slide has settled
 // optional kiosk mode: ?auto=ms advances automatically and stops at the last slide
 const auto=parseInt(params.get('auto'),10);
 if(auto>=500){const tick=()=>{if(cur<N-1){go(cur+1);setTimeout(tick,auto);}};setTimeout(tick,auto);}

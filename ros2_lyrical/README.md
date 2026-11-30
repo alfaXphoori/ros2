@@ -40,7 +40,7 @@
 | แบบฝึกหัด | [docs/exercises.md](docs/exercises.md) | แบบฝึกหัด 19 ข้อ แยกตามภาค 1–4 (ง่าย → ยาก) ทุกข้อตอบได้จาก pcap, CSV และสคริปต์ใน repo |
 | เฉลย | [docs/answers.md](docs/answers.md) | คำสั่งที่รันจริง ผลที่ได้ และคำอธิบายพร้อมลิงก์ไปยังหัวข้อในเอกสาร |
 | อภิธานศัพท์ | [docs/glossary.md](docs/glossary.md) | คำศัพท์ที่ใช้ในเอกสาร ทั้งแนวคิดของ ROS 2 (node, executor, action ฯลฯ) และ network stack (RTPS, SPDP, DATA_FRAG, `SO_RCVBUF`, `truesize`, Zenoh ฯลฯ) พร้อมหัวข้อที่อธิบาย |
-| นำเสนอ | [สไลด์](https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/data-paths-slides.html) | ภาพรวมชุดเอกสารแบบสไลด์เต็มจอ 12 หน้า + ภาคผนวก 5 หน้า ใช้เปิดก่อนเริ่มอ่าน หรือใช้สอน/ทบทวนหลังอ่านจบ | 15–20 นาที |
+| นำเสนอ | [สไลด์](https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/data-paths-slides.html) | ภาพรวมชุดเอกสารแบบสไลด์เต็มจอ 23 หน้า + ภาคผนวก 5 หน้า (ในนั้นมีเส้นทางข้อมูลทีละแบบ 10 หน้า) ใช้เปิดก่อนเริ่มอ่าน หรือใช้สอน/ทบทวนหลังอ่านจบ | 25–30 นาที |
 | สรุปย่อ | [docs/cheatsheet.md](docs/cheatsheet.md) | หนึ่งหน้า: สูตร port, ตัวแปรแวดล้อม, sysctl, คำสั่งที่ใช้บ่อย และตัวเลขหลักที่วัดได้ |
 
 ## หน้า interactive (GitHub Pages)
@@ -48,7 +48,7 @@
 | หน้า | เนื้อหา |
 |---|---|
 | [**Data Paths**](https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/data-paths.html) | เทียบเส้นทางการส่ง 10 แบบ (intra-process, UDP loopback, Fast DDS SHM, Zenoh SHM, loaned message, `rosidl::Buffer`, DDS UDP, ภาพ RELIABLE, ภาพ BEST_EFFORT, Zenoh TCP) แบบภาพเคลื่อนไหว พร้อมจุดที่ CPU copy payload และ packet จริงจาก capture แยกสีตามชั้น |
-| [**สไลด์นำเสนอ**](https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/data-paths-slides.html) | สไลด์เต็มจอ 17 หน้า (12 หน้าหลัก + ภาคผนวก) แต่ละหน้ามี animated SVG จาก `diagrams/` หนึ่งภาพ ข้อสรุปสั้น ๆ และลิงก์ "อ่านต่อ" ไปยังเอกสาร ใช้ ←/→ หรือ Space เปลี่ยนหน้า, F เต็มจอ, Z ขยาย diagram, ลิงก์ตรงไปหน้าใดก็ได้ด้วย `#N` |
+| [**สไลด์นำเสนอ**](https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/data-paths-slides.html) | สไลด์เต็มจอ 28 หน้า (23 หน้าหลัก + ภาคผนวก 5 หน้า) หน้าส่วนใหญ่มี animated SVG จาก `diagrams/` หนึ่งภาพ ส่วนเส้นทางข้อมูล 10 แบบ (หน้า 7–16) ฝัง diagram เคลื่อนไหวจาก `data-paths.html` แบบละหนึ่งหน้า ทุกหน้ามีข้อสรุปสั้น ๆ และลิงก์ "อ่านต่อ" ไปยังเอกสารหรือ explorer ใช้ ←/→ หรือ Space เปลี่ยนหน้า, F เต็มจอ, Z ขยาย diagram, ลิงก์ตรงไปหน้าใดก็ได้ด้วย `#N` หรือ `#path-<mode>` เช่น `#path-fastdds-shm` |
 | [**Lyrical Packet Lab**](https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/lyrical-packet-lab.html) | ฉาก 3D (ต้องใช้ WebGL) จำลอง 4 hosts ต่อผ่าน switch มี 20 บท บทที่ 1–16 ครอบคลุม topic, service, action, serialize, syscall, kernel TX/RX, packet bytes, SHM, `rosidl::Buffer`, discovery, Zenoh และ observability บทที่ 17–20 เล่นผลการทดลองจริงซ้ำ ([#lesson-17](https://alfaxphoori.github.io/ros2/ros2_lyrical/interactive/lyrical-packet-lab.html#lesson-17)) |
 
 `interactive/lyrical-packet-lab.src.html` เป็นต้นฉบับของ Packet Lab ส่วน `lyrical-packet-lab.html` คือไฟล์เดียวกันที่ห่อด้วย `<html>`/`<head>`/`<body>` สำหรับ GitHub Pages แก้ไฟล์หนึ่งแล้วต้องแก้อีกไฟล์ให้ตรงกัน
